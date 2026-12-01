@@ -1,4 +1,6 @@
 """Tests d'intégration client <-> serveur (le client utilise le TestClient en mémoire)."""
+import json
+
 import httpx
 
 from fph_client.api import ApiClient
@@ -63,3 +65,27 @@ def test_wipe_on_logout(client):
     sync(api, db)
     db.wipe()
     assert db.churches() == [] and db.ops("pending") == []
+
+
+def test_saved_token_is_bound_to_api_url(tmp_path):
+    storage = tmp_path / "auth_token.json"
+    api = ApiClient("https://api.fph.test", http=Offline(), storage_path=str(storage))
+    api.token = "session-token"
+    api._save_token()
+
+    same_server = ApiClient("https://api.fph.test/", http=Offline(), storage_path=str(storage))
+    other_server = ApiClient("https://other.example", http=Offline(), storage_path=str(storage))
+
+    assert same_server.token == "session-token"
+    assert other_server.token is None
+
+
+def test_legacy_token_only_loads_for_default_local_api(tmp_path):
+    storage = tmp_path / "auth_token.json"
+    storage.write_text(json.dumps({"token": "legacy-token"}), encoding="utf-8")
+
+    default_server = ApiClient("https://127.0.0.1:8000", http=Offline(), storage_path=str(storage))
+    other_server = ApiClient("http://127.0.0.1:8000", http=Offline(), storage_path=str(storage))
+
+    assert default_server.token == "legacy-token"
+    assert other_server.token is None
