@@ -2,7 +2,7 @@
 {% block title %}FPH Connect — Console d'administration{% endblock %}
 {% block content %}
 <section class="hero admin-hero">
-    <p class="eyebrow">Administration</p>
+    <p class="eyebrow"><svg class="icon" aria-hidden="true"><use href="#icon-users"/></svg> Administration</p>
     <h1>Console SuperAdmin</h1>
     <p>Créez, modifiez, approuvez et archivez les utilisateurs, églises, événements et MEOL.</p>
     <p><a class="button button-secondary" href="/">← Retour au site</a></p>
@@ -11,9 +11,9 @@
 <p id="adminAuthStatus" class="notice" role="status" aria-live="polite"></p>
 
 <nav class="admin-tabs" aria-label="Sections d'administration">
-    <button type="button" class="admin-tab is-active" data-tab="users">Utilisateurs</button>
-    <button type="button" class="admin-tab" data-tab="events">Événements</button>
-    <button type="button" class="admin-tab" data-tab="meols">MEOL</button>
+    <button type="button" class="admin-tab is-active" data-tab="users"><svg class="icon" aria-hidden="true"><use href="#icon-users"/></svg>Utilisateurs</button>
+    <button type="button" class="admin-tab" data-tab="events"><svg class="icon" aria-hidden="true"><use href="#icon-calendar"/></svg>Événements</button>
+    <button type="button" class="admin-tab" data-tab="meols"><svg class="icon" aria-hidden="true"><use href="#icon-church"/></svg>MEOL</button>
 </nav>
 
 <p id="adminStatus" class="notice" role="status" aria-live="polite"></p>

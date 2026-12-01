@@ -50,7 +50,20 @@ def test_pwa_pages_and_manifest():
     assert worker.status_code == 200
     assert worker.headers["Service-Worker-Allowed"] == "/"
     assert worker.headers["Cache-Control"] == "no-cache"
-    assert b"fph-connect-shell-v7" in worker.data
+    assert b"fph-connect-shell-v11" in worker.data
+
+def test_navigation_uses_labeled_icons_and_has_social_contact():
+    page = create_app().test_client().get("/")
+    navigation = page.data.split(b'<nav class="site-nav"', 1)[1].split(b"</nav>", 1)[0]
+
+    assert b'aria-label="Accueil"' in navigation
+    assert b'aria-label="Partage"' in navigation
+    assert b'aria-label="Impression"' in navigation
+    assert b'aria-label="Application Kivy"' in navigation
+    assert b'<span>' not in navigation
+    assert b'class="site-nav-social"' in navigation
+    assert b'href="https://wa.me/50948592888"' in navigation
+
 
 
 def test_kivy_launch_uses_desktop_api_url():
