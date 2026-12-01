@@ -21,6 +21,10 @@ def create_app() -> Flask:
     max_upload_mb = int(os.environ.get("FPH_MAX_UPLOAD_MB", "20"))
     app.config.update(
         API_URL=os.environ.get("FPH_API_URL", "http://127.0.0.1:8000").rstrip("/"),
+        # URL joignable par le client de bureau, distincte de l'URL interne du conteneur PWA si besoin.
+        KIVY_API_URL=os.environ.get(
+            "FPH_KIVY_API_URL", os.environ.get("FPH_API_URL", "http://127.0.0.1:8000")
+        ).rstrip("/"),
         PWA_NAME="FPH Connect",
         PWA_THEME_COLOR="#174a7e",
         MAX_UPLOAD_MB=max_upload_mb,
@@ -209,7 +213,11 @@ def create_app() -> Flask:
 
     @app.get("/api/config")
     def public_config():
-        return jsonify({"name": app.config["PWA_NAME"], "offline_support": True})
+        return jsonify({
+            "name": app.config["PWA_NAME"],
+            "offline_support": True,
+            "kivy_api_url": app.config["KIVY_API_URL"],
+        })
 
     @app.post("/api/login")
     def login():

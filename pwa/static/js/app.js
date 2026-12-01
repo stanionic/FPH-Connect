@@ -77,6 +77,59 @@
     const organizationPageSize = 100;
     let organizationOffset = 0;
 
+    const kivyLaunchButton = document.querySelector("#kivyLaunch");
+    // Hide button if no KIVY_API_URL configured
+    if (!kivyLaunchButton.dataset.kivyApiUrl) {
+        kivyLaunchButton.style.display = "none";
+    }
+    const kivyLaunchDialog = document.querySelector("#kivyLaunchDialog");
+    const kivyLaunchClose = document.querySelector("#kivyLaunchClose");
+    let kivyLaunchTimer = null;
+
+    function cancelKivyLaunchFallback() {
+        window.clearTimeout(kivyLaunchTimer);
+        kivyLaunchTimer = null;
+    }
+
+    function showKivyLaunchHelp() {
+        if (!kivyLaunchDialog) return;
+        if (!kivyLaunchDialog.open) {
+            if (typeof kivyLaunchDialog.showModal === "function") kivyLaunchDialog.showModal();
+            else kivyLaunchDialog.setAttribute("open", "");
+        }
+    }
+
+    function closeKivyLaunchHelp() {
+        if (!kivyLaunchDialog) return;
+        if (typeof kivyLaunchDialog.close === "function") kivyLaunchDialog.close();
+        else kivyLaunchDialog.removeAttribute("open");
+    }
+
+    if (kivyLaunchButton) {
+        kivyLaunchButton.addEventListener("click", () => {
+            const launchUrl = new URL("fph-connect://launch");
+            if (kivyLaunchButton.dataset.kivyApiUrl) {
+                launchUrl.searchParams.set("api", kivyLaunchButton.dataset.kivyApiUrl);
+            }
+            cancelKivyLaunchFallback();
+            try {
+                window.location.href = launchUrl.toString();
+            } catch {
+                showKivyLaunchHelp();
+                return;
+            }
+            kivyLaunchTimer = window.setTimeout(() => {
+                if (!document.hidden) showKivyLaunchHelp();
+            }, 1800);
+        });
+        if (kivyLaunchClose) kivyLaunchClose.addEventListener("click", closeKivyLaunchHelp);
+        if (kivyLaunchDialog) kivyLaunchDialog.addEventListener("close", cancelKivyLaunchFallback);
+        window.addEventListener("blur", cancelKivyLaunchFallback);
+        document.addEventListener("visibilitychange", () => {
+            if (document.hidden) cancelKivyLaunchFallback();
+        });
+    }
+
     // La console d'administration charge admin.js et n'a pas de formulaire de connexion :
     // app.js ne doit pas s'y exécuter (sinon addEventListener sur null).
     if (!loginForm) return;

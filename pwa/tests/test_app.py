@@ -41,6 +41,8 @@ def test_pwa_pages_and_manifest():
         assert b'href="https://wa.me/50948592888"' in rendered_page.data
         assert b"WhatsApp" in rendered_page.data
         assert b"+509 4859 2888" in rendered_page.data
+        assert b'id="kivyLaunch"' in rendered_page.data
+        assert b'id="kivyLaunchDialog"' in rendered_page.data
     assert offline.status_code == 200
     assert not_found.status_code == 404
     assert manifest.mimetype == "application/manifest+json"
@@ -48,6 +50,23 @@ def test_pwa_pages_and_manifest():
     assert worker.status_code == 200
     assert worker.headers["Service-Worker-Allowed"] == "/"
     assert worker.headers["Cache-Control"] == "no-cache"
+    assert b"fph-connect-shell-v7" in worker.data
+
+
+def test_kivy_launch_uses_desktop_api_url():
+    app = create_app()
+    app.config["KIVY_API_URL"] = "https://api.fph.example"
+    client = app.test_client()
+
+    page = client.get("/")
+    config = client.get("/api/config")
+    script = client.get("/static/js/app.js")
+
+    assert b'data-kivy-api-url="https://api.fph.example"' in page.data
+    assert config.json["kivy_api_url"] == "https://api.fph.example"
+    assert config.headers["Cache-Control"] == "no-store"
+    assert b'new URL("fph-connect://launch")' in script.data
+    assert b'launchUrl.searchParams.set("api", kivyLaunchButton.dataset.kivyApiUrl)' in script.data
 
 
 def test_login_is_proxied_without_enabling_cross_origin_requests():

@@ -23,9 +23,24 @@
             <a href="/">Accueil</a>
             <a href="/partage">Partage</a>
             <a href="/impression">Impression</a>
+            <button id="kivyLaunch" class="site-nav-launch" type="button"
+                    data-kivy-api-url="{{ config.KIVY_API_URL }}"
+                    aria-haspopup="dialog" aria-controls="kivyLaunchDialog">Application Kivy</button>
         </nav>
         <span class="connection-status" id="connectionStatus" role="status">En ligne</span>
     </header>
+    <dialog id="kivyLaunchDialog" class="launch-dialog" aria-labelledby="kivyLaunchTitle">
+        <h2 id="kivyLaunchTitle">Application Kivy introuvable</h2>
+        <p>Le navigateur n'a pas pu ouvrir FPH Connect.</p>
+        <p>Pour activer l'ouverture directe :</p>
+        <ol>
+            <li>Installez le client FPH Connect pour Windows.</li>
+            <li>Lancez-le une première fois pour enregistrer le lien <code>fph-connect://</code>.</li>
+            <li>Revenez ici et cliquez de nouveau sur « Application Kivy ».</li>
+        </ol>
+        <p>Si l'application est déjà installée, ouvrez-la depuis le menu Démarrer ou son dossier, puis réessayez.</p>
+        <button id="kivyLaunchClose" class="button" type="button">Fermer</button>
+    </dialog>
     <main>
         {% block content %}{% endblock %}
     </main>

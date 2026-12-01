@@ -6,8 +6,9 @@ import platform as _platform
 import sys
 import uuid
 from datetime import datetime
+from urllib.parse import parse_qs, urlsplit
 
-if "--selftest" in sys.argv:
+if "--selftest" in sys.argv or any(arg.lower().startswith("fph-connect://") for arg in sys.argv[1:]):
     os.environ["KIVY_NO_ARGS"] = "1"      # Kivy ne doit pas interpréter nos propres options
 
 from kivy.app import App
@@ -66,6 +67,55 @@ def asset(name: str) -> str:
 
 
 LOGO = asset("logo-fph.png")
+LAUNCH_SCHEME = "fph-connect"
+
+
+def launch_api_url(argv=None):
+    """Extrait l'URL d'API d'un lien `fph-connect://launch`, sans accepter d'autre schéma."""
+    args = sys.argv[1:] if argv is None else argv
+    for arg in args:
+        if not arg.lower().startswith(f"{LAUNCH_SCHEME}://"):
+            continue
+        try:
+            link = urlsplit(arg)
+            if (link.scheme.lower() != LAUNCH_SCHEME or link.netloc.lower() != "launch"
+                    or link.path not in ("", "/") or link.fragment):
+                return None
+            values = parse_qs(link.query, keep_blank_values=True).get("api", [])
+            if len(values) != 1:
+                return None
+            api_url = values[0].strip()
+            target = urlsplit(api_url)
+            if (target.scheme not in ("http", "https") or not target.hostname
+                    or target.username is not None or target.password is not None
+                    or target.query or target.fragment or target.port == 0
+                    or len(api_url) > 2048 or any(ord(char) < 32 for char in api_url)):
+                return None
+            return api_url
+        except ValueError:
+            return None
+    return None
+
+
+def register_launch_protocol():
+    """Enregistre le protocole pour l'utilisateur Windows afin que la PWA puisse ouvrir le client."""
+    if _platform.system() != "Windows":
+        return
+    import winreg
+
+    if getattr(sys, "frozen", False):
+        command = f'"{sys.executable}" "%1"'
+    else:
+        command = f'"{sys.executable}" "{os.path.abspath(__file__)}" "%1"'
+    class_path = rf"Software\Classes\{LAUNCH_SCHEME}"
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, class_path, 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, "", 0, winreg.REG_SZ, "FPH Connect")
+        winreg.SetValueEx(key, "URL Protocol", 0, winreg.REG_SZ, "")
+    with winreg.CreateKeyEx(
+        winreg.HKEY_CURRENT_USER, rf"{class_path}\shell\open\command", 0, winreg.KEY_SET_VALUE
+    ) as key:
+        winreg.SetValueEx(key, "", 0, winreg.REG_SZ, command)
+
 
 KV = """
 <Button>:
@@ -1772,4 +1822,11 @@ if __name__ == "__main__":
     if "--selftest" in sys.argv:
         i = sys.argv.index("--selftest")
         sys.exit(selftest(sys.argv[i + 1] if len(sys.argv) > i + 1 else None))
+    api_url = launch_api_url()
+    if api_url:
+        os.environ["FPH_API_URL"] = api_url
+    try:
+        register_launch_protocol()
+    except OSError:
+        pass  # Le client reste utilisable manuellement si l'enregistrement du protocole est refusé.
     FPHConnectApp().run()

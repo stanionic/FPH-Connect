@@ -20,7 +20,8 @@ class NetworkError(Exception):
 class ApiClient:
     def __init__(self, base_url: str, http=None, timeout: float = 10.0, ca_file: str | None = None, 
                  storage_path: str | None = None):
-        self.http = http or httpx.Client(base_url=base_url, timeout=timeout, verify=make_verify(ca_file))
+        self.base_url = base_url.rstrip("/")
+        self.http = http or httpx.Client(base_url=self.base_url, timeout=timeout, verify=make_verify(ca_file))
         self.token: str | None = None
         self.device = None   # DeviceIdentity (facultatif)
         self.storage_path = storage_path
@@ -214,7 +215,7 @@ class ApiClient:
             try:
                 os.makedirs(os.path.dirname(self.storage_path), exist_ok=True)
                 with open(self.storage_path, 'w') as f:
-                    json.dump({'token': self.token}, f)
+                    json.dump({'token': self.token, 'base_url': self.base_url}, f)
             except Exception:
                 pass  # Ignorer les erreurs de sauvegarde
 
@@ -224,7 +225,12 @@ class ApiClient:
             try:
                 with open(self.storage_path, 'r') as f:
                     data = json.load(f)
-                    self.token = data.get('token')
+                    stored_url = data.get('base_url')
+                    # Les anciens fichiers ne contenaient que le jeton du serveur local par défaut.
+                    if stored_url is None:
+                        stored_url = 'https://127.0.0.1:8000'
+                    if isinstance(stored_url, str) and stored_url.rstrip('/') == self.base_url:
+                        self.token = data.get('token')
             except Exception:
                 self.token = None
 
