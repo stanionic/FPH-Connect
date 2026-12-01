@@ -65,6 +65,19 @@ def test_navigation_uses_labeled_icons_and_has_social_contact():
     assert b'href="https://wa.me/50948592888"' in navigation
 
 
+def test_footer_links_each_social_profile_once():
+    page = create_app().test_client().get("/")
+    social_links = page.data.split(b'<nav class="social-links"', 1)[1].split(b"</nav>", 1)[0]
+
+    assert b'<nav class="social-links" aria-label="R\xc3\xa9seaux sociaux">' in page.data
+    for link in (
+        b'<a href="https://youtube.com/@rtnv-news?si=5RdbvI1ccpBZtaGG" target="_blank" rel="noopener noreferrer">YouTube \xc2\xb7 RTNV News</a>',
+        b'<a href="https://www.facebook.com/share/p/1A5pVVMTAv/" target="_blank" rel="noopener noreferrer">Facebook</a>',
+        b'<a href="https://www.tiktok.com/@fednovha_n221?_r=1&amp;_t=ZP-9Bs7Aol8pix" target="_blank" rel="noopener noreferrer">TikTok \xc2\xb7 @fednovha_n221</a>',
+        b'<a href="https://x.com/RTNV2021" target="_blank" rel="noopener noreferrer">X \xc2\xb7 @RTNV2021</a>',
+    ):
+        assert social_links.count(link) == 1
+
 
 def test_kivy_launch_uses_desktop_api_url():
     app = create_app()

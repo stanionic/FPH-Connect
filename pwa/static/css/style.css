@@ -81,6 +81,11 @@ input:focus, select:focus, button:focus-visible, a:focus-visible { outline: 3px 
 .footer-cta-button:hover { background: #112d52; }
 .footer-cta-badge { color: #9fe7b8; font-weight: 700; }
 .footer-cta-button:focus-visible { outline: 3px solid #86baf0; outline-offset: 2px; }
+.social-links { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
+.social-links h2 { margin: 0 6px 0 0; color: #1b2d3a; font-size: .95rem; }
+.social-links a { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-weight: 650; text-decoration: none; }
+.social-links a:hover { background: #eef4fa; }
+.social-links a:focus-visible { outline: 3px solid #86baf0; outline-offset: 2px; }
 
 @media (max-width: 640px) {
     .site-footer { width: min(100% - 20px, 1920px); }

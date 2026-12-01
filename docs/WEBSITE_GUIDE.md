@@ -62,3 +62,7 @@ Pour Render ou un autre hébergeur Docker qui construit depuis la racine du dép
 `Dockerfile` à la racine (il copie l'application depuis `pwa/` et écoute sur `$PORT`). Configurez
 `FPH_API_URL` avec l'URL HTTPS publique de l'API FPH ; `http://server:8000` ne fonctionne que sur le
 réseau Docker Compose local.
+Le fichier `render.yaml` fournit un Blueprint Render pour publier uniquement la PWA et la relier à
+l'API publique existante. Dans Render, choisissez **New → Blueprint** pour déployer le dépôt et obtenir
+une URL partageable. Ce Blueprint ne crée pas de compte administrateur et ne contient aucun mot de
+passe ; créez des comptes de test distincts sur l'API pour les personnes qui essaient la PWA.

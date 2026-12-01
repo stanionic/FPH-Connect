@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: fph-connect-pwa
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: FPH_API_URL
+        value: https://fph-connect-api.onrender.com
