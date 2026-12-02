@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}S'inscrire - FPH Connect{% endblock %}
+{% block content %}
+<section class="account-panel panel" aria-labelledby="registerHeading">
+    <div class="section-heading">
+        <div>
+            <h2 id="registerHeading">Créer un compte</h2>
+        </div>
+    </div>
+    <form id="registerForm" class="login-form" autocomplete="off">
+        <label for="signupEmail">E-mail</label>
+        <input id="signupEmail" name="email" autocomplete="email" required>
+        <label for="signupUsername">Nom d'utilisateur (optionnel)</label>
+        <input id="signupUsername" name="username" autocomplete="username">
+        <label for="signupFullName">Nom complet</label>
+        <input id="signupFullName" name="full_name" autocomplete="name">
+        <label for="signupPassword">Mot de passe</label>
+        <input id="signupPassword" name="password" type="password" autocomplete="new-password" required>
+        <button class="button" type="submit">S'inscrire</button>
+    </form>
+    <p id="registerMessage" class="notice" role="status" aria-live="polite"></p>
+</section>
+{% endblock %}

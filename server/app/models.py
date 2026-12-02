@@ -223,6 +223,21 @@ class Document(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class GalleryImage(Base):
+    __tablename__ = "gallery_images"
+    __table_args__ = (UniqueConstraint("source_name", name="uq_gallery_source_name"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    title: Mapped[str] = mapped_column(String(250))
+    caption: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    mime: Mapped[str] = mapped_column(String(30))
+    storage_path: Mapped[str] = mapped_column(String(500))
+    source_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class InboxItem(Base):
     """Zone tampon : document partagé en attente de classement (persistante sur disque,
     donc conservée en cas de coupure de courant)."""

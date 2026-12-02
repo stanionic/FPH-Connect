@@ -155,9 +155,19 @@ async def upload_to_inbox(response: Response, request: Request, file: UploadFile
         response.status_code = 200
         return _item_out(prev)
     os.replace(tmp, fs.inbox_path(item_id))
-    item = InboxItem(id=item_id, uploader_id=user.id, device_id=device.id, original_name=name,
-                     mime=mime, size=size, sha256=digest, hint_church_id=church_id or None,
-                     hint_doc_type=doc_type)
+    status = "needs_review" if user.role.code == "public" else "staged"
+    item = InboxItem(
+        id=item_id,
+        uploader_id=user.id,
+        device_id=device.id,
+        original_name=name,
+        mime=mime,
+        size=size,
+        sha256=digest,
+        hint_church_id=church_id or None,
+        hint_doc_type=doc_type,
+        status=status,
+    )
     db.add(item)
     audit(db, user.id, "document.staged", "inbox", item_id, {"size": size, "name": name},
           request_id(request))

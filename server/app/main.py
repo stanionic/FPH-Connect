@@ -1,13 +1,16 @@
 import uuid
+import shutil
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from sqlalchemy import select
 
 from .config import settings
 from .db import Base, SessionLocal, engine
-from .models import Role, User
+from .documents import files as document_files
+from .models import GalleryImage, Role, User, new_id
 from .permissions import ROLE_SEED
-from .routers import (agent, audit_api, auth, churches, devices, documents, events, integrations,
+from .routers import (agent, audit_api, auth, churches, devices, documents, events, gallery, integrations,
                       leaders, meol, messages, organizations, print_folder, printing, public, users)
 from .security import hash_password
 
@@ -25,7 +28,30 @@ def seed(db) -> None:
         db.add(User(email=email, username=username, full_name="Superadministrateur",
                     password_hash=hash_password(settings.bootstrap_password), role_id=role.id,
                     must_change_password=settings.bootstrap_force_change))
+    seed_gallery(db)
     db.commit()
+
+
+def seed_gallery(db) -> None:
+    source_dir = Path(__file__).resolve().parent / "seed_gallery"
+    if not source_dir.is_dir():
+        return
+    for source in sorted(source_dir.glob("*.jpeg")):
+        if db.scalar(select(GalleryImage.id).where(GalleryImage.source_name == source.name)):
+            continue
+        image_id = new_id()
+        destination = document_files.safe_path("gallery", f"{image_id}.jpeg")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+        db.add(GalleryImage(
+            id=image_id,
+            title="Activité de la FPH — 23 novembre 2026",
+            caption="Visuel des activités de la Fédération Protestante d’Haïti.",
+            mime="image/jpeg",
+            storage_path=str(destination.relative_to(document_files.root())),
+            source_name=source.name,
+            is_published=True,
+        ))
 
 
 def create_app(create_tables: bool = False) -> FastAPI:
@@ -55,7 +81,7 @@ def create_app(create_tables: bool = False) -> FastAPI:
               integrations.router, devices.router, devices.network, messages.router, documents.router,
               leaders.router, organizations.router, events.router, events.reg_router, events.inbound,
               printing.router, printing.admin, agent.router, meol.router, meol.PUBLIC,
-              print_folder.router):
+              print_folder.router, gallery.public, gallery.admin):
         app.include_router(r)
     return app
 

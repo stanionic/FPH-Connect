@@ -58,6 +58,12 @@ derrière HTTPS avec l'API et configurez `FPH_API_URL` comme URL API joignable d
 La connexion utilise un proxy Flask de même origine ; aucun jeton n'est enregistré dans le stockage
 du navigateur, et il faut se reconnecter après un rechargement. Le service worker met en cache
 uniquement l'interface et ses ressources, jamais l'API ni les données personnelles.
+L'accueil affiche aussi les visuels des activités FPH sous forme de carrousel avec défilement
+automatique toutes les cinq secondes et commandes de navigation/pause. Le défilement automatique
+est désactivé si l'utilisateur préfère réduire les animations. Les photos JPEG du dossier `images/` sont
+initialisées dans la galerie au premier démarrage de l'API. Un administrateur peut ensuite ajouter,
+modifier, publier, dépublier, supprimer ou restaurer les visuels dans l'onglet **Visuels FPH** de
+`/admin`. Les fichiers et leur état de publication sont stockés avec les données centrales de l'API.
 Pour Render ou un autre hébergeur Docker qui construit depuis la racine du dépôt, utilisez le
 `Dockerfile` à la racine (il copie l'application depuis `pwa/` et écoute sur `$PORT`). Configurez
 `FPH_API_URL` avec l'URL HTTPS publique de l'API FPH ; `http://server:8000` ne fonctionne que sur le

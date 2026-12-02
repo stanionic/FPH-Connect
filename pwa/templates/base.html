@@ -17,8 +17,11 @@
     <svg class="icon-library" aria-hidden="true" focusable="false">
         <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
         <symbol id="icon-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></symbol>
+        <symbol id="icon-documents" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 9h18"/></symbol>
         <symbol id="icon-printer" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 12h.01"/></symbol>
         <symbol id="icon-mobile" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></symbol>
+        <symbol id="icon-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5m-5 5V3"/></symbol>
+        <symbol id="icon-login" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></symbol>
         <symbol id="icon-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
         <symbol id="icon-church" viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-4 7 4v11M9 21v-6h6v6M12 2v4m-2-2h4"/></symbol>
         <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18m-13 4h.01M12 15h.01M16 15h.01"/></symbol>
@@ -33,46 +36,49 @@
         </a>
         <nav class="site-nav" aria-label="Navigation principale">
             <a href="/" aria-label="Accueil" title="Accueil" {% if request.path == "/" %}aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg></a>
-            <a href="/partage" aria-label="Partage" title="Partage" {% if request.path == "/partage" %}aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#icon-share"/></svg></a>
+            <a href="/partage" aria-label="Documents" title="Documents" {% if request.path == "/partage" %}aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#icon-documents"/></svg></a>
             <a href="/impression" aria-label="Impression" title="Impression" {% if request.path == "/impression" %}aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#icon-printer"/></svg></a>
-            <a class="site-nav-social" href="https://wa.me/50948592888" target="_blank" rel="noopener noreferrer" aria-label="Contacter le concepteur sur WhatsApp" title="WhatsApp"><svg class="icon" aria-hidden="true"><use href="#icon-message"/></svg></a>
+            <a class="site-nav-sociomedia" href="#socialMedia" aria-label="Sociomedia" title="Réseaux sociaux FPH"><svg class="icon" aria-hidden="true"><use href="#icon-share"/></svg></a>
             <button id="kivyLaunch" class="site-nav-launch" type="button"
                     data-kivy-api-url="{{ config.KIVY_API_URL }}"
+                    data-android-download-url="{{ url_for('download_android') }}"
+                    data-windows-download-url="{{ url_for('download_windows') }}"
                     aria-label="Application Kivy" title="Application Kivy"
                     aria-haspopup="dialog" aria-controls="kivyLaunchDialog"><svg class="icon" aria-hidden="true"><use href="#icon-mobile"/></svg></button>
         </nav>
         <span class="connection-status" id="connectionStatus" role="status"><span class="status-dot" aria-hidden="true"></span>En ligne</span>
     </header>
     <dialog id="kivyLaunchDialog" class="launch-dialog" aria-labelledby="kivyLaunchTitle">
-        <h2 id="kivyLaunchTitle">Application Kivy introuvable</h2>
-        <p>Le navigateur n'a pas pu ouvrir FPH Connect.</p>
-        <p>Pour activer l'ouverture directe :</p>
-        <ol>
-            <li>Installez le client FPH Connect pour Windows.</li>
-            <li>Lancez-le une première fois pour enregistrer le lien <code>fph-connect://</code>.</li>
-            <li>Revenez ici et cliquez de nouveau sur « Application Kivy ».</li>
-        </ol>
-        <p>Si l'application est déjà installée, ouvrez-la depuis le menu Démarrer ou son dossier, puis réessayez.</p>
+        <h2 id="kivyLaunchTitle">Application FPH Connect</h2>
+        <p id="kivyLaunchMessage">Le navigateur n'a pas pu ouvrir l'application.</p>
+        <div class="button-group">
+            <a id="kivyAndroidDownload" class="button" href="{{ url_for('download_android') }}"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>Télécharger l'APK Android</a>
+            <a id="kivyWindowsDownload" class="button button-secondary" href="{{ url_for('download_windows') }}"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>Télécharger pour Windows</a>
+        </div>
+        <p id="kivyIOSNotice" hidden>La version native iPhone/iPad n'est pas encore disponible. Vous pouvez installer la PWA depuis le menu de partage du navigateur.</p>
         <button id="kivyLaunchClose" class="button" type="button">Fermer</button>
     </dialog>
     <main>
         {% block content %}{% endblock %}
     </main>
     <footer class="site-footer">
+        <nav class="social-links footer-social-panel" aria-label="Réseaux sociaux">
+            <h2 id="socialMedia">CONTACT</h2>
+            <div class="social-icon-list">
+                <a class="social-icon-link social-icon-youtube" href="https://youtube.com/@rtnv-news?si=5RdbvI1ccpBZtaGG" target="_blank" rel="noopener noreferrer" aria-label="YouTube · RTNV News" title="YouTube"><span aria-hidden="true">▶</span></a>
+                <a class="social-icon-link social-icon-facebook" href="https://www.facebook.com/share/p/1A5pVVMTAv/" target="_blank" rel="noopener noreferrer" aria-label="Facebook" title="Facebook"><span aria-hidden="true">f</span></a>
+                <a class="social-icon-link social-icon-tiktok" href="https://www.tiktok.com/@fednovha_n221?_r=1&amp;_t=ZP-9Bs7Aol8pix" target="_blank" rel="noopener noreferrer" aria-label="TikTok · @fednovha_n221" title="TikTok"><span aria-hidden="true">♪</span></a>
+                <a class="social-icon-link social-icon-x" href="https://x.com/RTNV2021" target="_blank" rel="noopener noreferrer" aria-label="X · @RTNV2021" title="X"><span aria-hidden="true">X</span></a>
+                <a class="social-icon-link social-icon-whatsapp" href="https://wa.me/50948592888" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp · +509 4859 2888" title="WhatsApp"><svg class="icon" aria-hidden="true"><use href="#icon-message"/></svg></a>
+            </div>
+        </nav>
         <div class="footer-cta">
-                <svg class="icon" aria-hidden="true"><use href="#icon-message"/></svg>
             <p class="footer-cta-text">Une question ou un projet&nbsp;? Échangez directement avec le concepteur.</p>
             <a href="https://wa.me/50948592888" class="footer-cta-button" target="_blank" rel="noopener noreferrer" aria-label="Contacter le concepteur sur WhatsApp au +509 4859 2888">
+                <svg class="icon" aria-hidden="true"><use href="#icon-message"/></svg>
                 Contacter le concepteur&nbsp;<span class="footer-cta-badge">WhatsApp ↗</span>
             </a>
         </div>
-        <nav class="social-links" aria-label="Réseaux sociaux">
-            <h2>Réseaux sociaux</h2>
-            <a href="https://youtube.com/@rtnv-news?si=5RdbvI1ccpBZtaGG" target="_blank" rel="noopener noreferrer">YouTube · RTNV News</a>
-            <a href="https://www.facebook.com/share/p/1A5pVVMTAv/" target="_blank" rel="noopener noreferrer">Facebook</a>
-            <a href="https://www.tiktok.com/@fednovha_n221?_r=1&amp;_t=ZP-9Bs7Aol8pix" target="_blank" rel="noopener noreferrer">TikTok · @fednovha_n221</a>
-            <a href="https://x.com/RTNV2021" target="_blank" rel="noopener noreferrer">X · @RTNV2021</a>
-        </nav>
         <p class="footer-brand">FPH Connect · Fédération Protestante d'Haïti</p>
         <p id="offlineNotice" class="offline-notice" hidden>Vous êtes hors ligne. Les données ne sont pas disponibles.</p>
     </footer>

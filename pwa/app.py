@@ -8,7 +8,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-from flask import Flask, jsonify, make_response, render_template, request, send_from_directory
+from flask import Flask, jsonify, make_response, redirect, render_template, request, send_from_directory
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -25,6 +25,14 @@ def create_app() -> Flask:
         KIVY_API_URL=os.environ.get(
             "FPH_KIVY_API_URL", os.environ.get("FPH_API_URL", "http://127.0.0.1:8000")
         ).rstrip("/"),
+        ANDROID_DOWNLOAD_URL=os.environ.get(
+            "FPH_ANDROID_DOWNLOAD_URL",
+            "https://github.com/stanionic/FPH-Connect/releases/download/v0.2.0-beta.1/fph-connect-android.apk",
+        ),
+        WINDOWS_DOWNLOAD_URL=os.environ.get(
+            "FPH_WINDOWS_DOWNLOAD_URL",
+            "https://github.com/stanionic/FPH-Connect/releases/download/v0.2.0-beta.1/fph-connect-windows.zip",
+        ),
         PWA_NAME="FPH Connect",
         PWA_THEME_COLOR="#174a7e",
         MAX_UPLOAD_MB=max_upload_mb,
@@ -164,6 +172,18 @@ def create_app() -> Flask:
     def index():
         return render_template("index.html")
 
+    @app.get("/register")
+    def register_page():
+        return render_template("register.html")
+
+    @app.get("/download/android")
+    def download_android():
+        return redirect(app.config["ANDROID_DOWNLOAD_URL"], code=302)
+
+    @app.get("/download/windows")
+    def download_windows():
+        return redirect(app.config["WINDOWS_DOWNLOAD_URL"], code=302)
+
     @app.get("/offline")
     def offline():
         return render_template("offline.html")
@@ -292,6 +312,25 @@ def create_app() -> Flask:
         result, status = api_request("/api/v1/public/events", query=query)
         return jsonify(result), status
 
+    @app.get("/api/gallery")
+    def public_gallery():
+        result, status = api_request("/api/v1/public/gallery")
+        if status == 200 and isinstance(result, list):
+            for item in result:
+                if isinstance(item, dict) and item.get("id"):
+                    item["image_url"] = f"/api/gallery/{quote(str(item['id']), safe='')}/image"
+        return jsonify(result), status
+
+    @app.get("/api/gallery/<image_id>/image")
+    def public_gallery_image(image_id: str):
+        payload, status, content_type = api_request_bytes(
+            f"/api/v1/public/gallery/{quote(image_id, safe='')}/image")
+        if status != 200:
+            return jsonify(payload), status
+        response = make_response(payload)
+        response.headers["Content-Type"] = content_type
+        return response
+
     @app.get("/api/organizations")
     def organizations():
         token, error = token_required()
@@ -380,6 +419,53 @@ def create_app() -> Flask:
     @app.get("/admin")
     def admin_page():
         return render_template("admin.html")
+
+    @app.get("/api/admin/gallery")
+    def admin_gallery():
+        token, error = admin_token()
+        if error:
+            return error
+        return proxy_json("/api/v1/admin/gallery", token=token)
+
+    @app.post("/api/admin/gallery")
+    def admin_gallery_upload():
+        token, error = admin_token()
+        if error:
+            return error
+        content_type = request.content_type or ""
+        if not content_type.startswith("multipart/form-data"):
+            return jsonify(detail="Un visuel multipart/form-data est requis."), 400
+        body = request.get_data(cache=False)
+        if not body:
+            return jsonify(detail="Le visuel est requis."), 400
+        return api_upload("/api/v1/admin/gallery", token, body, content_type)
+
+    @app.patch("/api/admin/gallery/<image_id>")
+    def admin_gallery_update(image_id: str):
+        token, error = admin_token()
+        if error:
+            return error
+        body = json_body()
+        if body is None:
+            return jsonify(detail="Le corps JSON est requis."), 400
+        return proxy_json(f"/api/v1/admin/gallery/{quote(image_id, safe='')}",
+                          method="PATCH", token=token, body=body)
+
+    @app.delete("/api/admin/gallery/<image_id>")
+    def admin_gallery_delete(image_id: str):
+        token, error = admin_token()
+        if error:
+            return error
+        return proxy_json(f"/api/v1/admin/gallery/{quote(image_id, safe='')}",
+                          method="DELETE", token=token)
+
+    @app.post("/api/admin/gallery/<image_id>/restore")
+    def admin_gallery_restore(image_id: str):
+        token, error = admin_token()
+        if error:
+            return error
+        return proxy_json(f"/api/v1/admin/gallery/{quote(image_id, safe='')}/restore",
+                          method="POST", token=token, body={})
 
     @app.get("/api/admin/roles")
     def admin_roles():

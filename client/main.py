@@ -27,6 +27,7 @@ from kivy.uix.screenmanager import Screen, ScreenManager
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
+from kivy.utils import platform as kivy_platform
 
 from fph_client import lan
 from fph_client.api import ApiClient, ApiError, NetworkError
@@ -68,6 +69,13 @@ def asset(name: str) -> str:
 
 LOGO = asset("logo-fph.png")
 LAUNCH_SCHEME = "fph-connect"
+PRODUCTION_API_URL = "https://fph-connect-api.onrender.com"
+
+
+def default_api_url():
+    if getattr(sys, "frozen", False) or kivy_platform in ("android", "ios"):
+        return PRODUCTION_API_URL
+    return "https://127.0.0.1:8000"
 
 
 def launch_api_url(argv=None):
@@ -1741,7 +1749,7 @@ class FPHConnectApp(App):
             self.icon = self.logo_source       # icône de la fenêtre (bureau) ; sur Android c'est icon.filename de buildozer.spec
         self.data_dir = self._data_dir or self.user_data_dir
         os.makedirs(self.data_dir, exist_ok=True)
-        self.api = self._api_injected or ApiClient(os.environ.get("FPH_API_URL", "https://127.0.0.1:8000"),
+        self.api = self._api_injected or ApiClient(os.environ.get("FPH_API_URL") or default_api_url(),
                                                    ca_file=os.environ.get("FPH_CA_CERT"),
                                                    storage_path=os.path.join(self.data_dir, "auth_token.json"))
         self.api.device = DeviceIdentity(os.path.join(self.data_dir, "device.json"))

@@ -17,7 +17,7 @@
 
     const token = sessionStorage.getItem(TOKEN_KEY);
     const state = {
-        users: [], churches: [], events: [], meols: [], roles: [], organizations: [],
+        users: [], churches: [], events: [], meols: [], gallery: [], roles: [], organizations: [],
     };
 
     const $ = selector => document.querySelector(selector);
@@ -32,7 +32,7 @@
     async function api(path, options = {}) {
         const headers = { Accept: "application/json", ...(options.headers || {}) };
         if (token) headers.Authorization = `Bearer ${token}`;
-        if (options.body) headers["Content-Type"] = "application/json";
+        if (options.body && !(options.body instanceof FormData)) headers["Content-Type"] = "application/json";
         const response = await fetch(path, { ...options, headers, cache: "no-store" });
         let data = null;
         if (response.status !== 204) {
@@ -332,6 +332,105 @@
         }
     }
 
+    function renderGallery() {
+        const box = $("#galleryAdminList");
+        box.replaceChildren();
+        if (!state.gallery.length) {
+            box.append(emptyState("Aucun visuel dans la galerie."));
+            return;
+        }
+        for (const image of state.gallery) {
+            const actions = image.is_deleted
+                ? [{ label: "Restaurer", onClick: () => restoreGalleryImage(image) }]
+                : [
+                    { label: "Modifier", onClick: () => fillGalleryForm(image) },
+                    {
+                        label: image.is_published ? "Dépublier" : "Publier",
+                        secondary: true,
+                        onClick: () => updateGalleryImage(image, { is_published: !image.is_published }),
+                    },
+                    { label: "Supprimer", secondary: true, onClick: () => deleteGalleryImage(image) },
+                ];
+            box.append(card(image.title, [
+                ["Statut", image.is_deleted ? "supprimé" : (image.is_published ? "publié" : "brouillon")],
+                ["Légende", image.caption || "—"],
+            ], actions));
+        }
+    }
+
+    async function loadGallery() {
+        setStatus("#galleryAdminStatus", "Chargement…");
+        try {
+            state.gallery = await api("/api/admin/gallery");
+            renderGallery();
+            setStatus("#galleryAdminStatus", `${state.gallery.length} visuel(s).`);
+        } catch (error) {
+            setStatus("#galleryAdminStatus", error.message);
+        }
+    }
+
+    function resetGalleryForm() {
+        const form = $("#galleryForm");
+        form.reset();
+        form.dataset.mode = "create";
+        form.elements.id.value = "";
+        form.elements.file.required = true;
+        form.elements.file.hidden = false;
+        form.querySelector('label[for="galleryFile"]').hidden = false;
+        form.querySelector("button[type=submit]").textContent = "Ajouter le visuel";
+    }
+
+    function fillGalleryForm(image) {
+        const form = $("#galleryForm");
+        form.dataset.mode = "update";
+        form.elements.id.value = image.id;
+        form.elements.title.value = image.title || "";
+        form.elements.caption.value = image.caption || "";
+        form.elements.is_published.checked = Boolean(image.is_published);
+        form.elements.file.required = false;
+        form.elements.file.hidden = true;
+        form.querySelector('label[for="galleryFile"]').hidden = true;
+        form.querySelector("button[type=submit]").textContent = "Enregistrer les modifications";
+        form.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    async function updateGalleryImage(image, changes = {}) {
+        const title = changes.title === undefined ? image.title : changes.title;
+        const caption = changes.caption === undefined ? image.caption : changes.caption;
+        const isPublished = changes.is_published === undefined ? image.is_published : changes.is_published;
+        try {
+            await api(`/api/admin/gallery/${encodeURIComponent(image.id)}`, {
+                method: "PATCH",
+                body: JSON.stringify({ title, caption, is_published: isPublished }),
+            });
+            await loadGallery();
+            setStatus("#galleryAdminStatus", "Visuel mis à jour.", true);
+        } catch (error) {
+            setStatus("#galleryAdminStatus", error.message);
+        }
+    }
+
+    async function deleteGalleryImage(image) {
+        if (!confirm(`Supprimer « ${image.title} » de la galerie ?`)) return;
+        try {
+            await api(`/api/admin/gallery/${encodeURIComponent(image.id)}`, { method: "DELETE" });
+            await loadGallery();
+            setStatus("#galleryAdminStatus", "Visuel supprimé.", true);
+        } catch (error) {
+            setStatus("#galleryAdminStatus", error.message);
+        }
+    }
+
+    async function restoreGalleryImage(image) {
+        try {
+            await api(`/api/admin/gallery/${encodeURIComponent(image.id)}/restore`, { method: "POST" });
+            await loadGallery();
+            setStatus("#galleryAdminStatus", "Visuel restauré en brouillon.", true);
+        } catch (error) {
+            setStatus("#galleryAdminStatus", error.message);
+        }
+    }
+
     function resetEventForm() {
         const form = $("#eventForm");
         form.reset();
@@ -574,6 +673,7 @@
         event.preventDefault();
         const form = event.currentTarget;
         const data = values(form);
+        let successMessage;
         try {
             if (form.dataset.mode === "update") {
                 await api(`/api/admin/meol/${encodeURIComponent(data.id)}`, {
@@ -642,14 +742,54 @@
         }
     });
 
+    $("#galleryForm").addEventListener("submit", async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const data = values(form);
+        try {
+            if (form.dataset.mode === "update") {
+                const image = state.gallery.find(item => item.id === data.id);
+                if (!image) throw new Error("Visuel introuvable. Actualisez la liste.");
+                await api(`/api/admin/gallery/${encodeURIComponent(image.id)}`, {
+                    method: "PATCH",
+                    body: JSON.stringify({
+                        title: data.title.trim(),
+                        caption: optional(data.caption),
+                        is_published: form.elements.is_published.checked,
+                    }),
+                });
+                successMessage = "Visuel mis à jour.";
+            } else {
+                const file = form.elements.file.files[0];
+                if (!file) {
+                    setStatus("#galleryAdminStatus", "Sélectionnez une photo à publier.");
+                    return;
+                }
+                const body = new FormData(form);
+                body.set("title", data.title.trim());
+                body.set("caption", optional(data.caption) || "");
+                body.set("is_published", form.elements.is_published.checked ? "true" : "false");
+                await api("/api/admin/gallery", { method: "POST", body });
+                successMessage = "Visuel ajouté à la galerie.";
+            }
+            resetGalleryForm();
+            await loadGallery();
+            setStatus("#galleryAdminStatus", successMessage, true);
+        } catch (error) {
+            setStatus("#galleryAdminStatus", error.message);
+        }
+    });
+
     // ------------------------------------------------------------------ wiring
 
     $("#userCancel").addEventListener("click", resetUserForm);
     $("#eventCancel").addEventListener("click", resetEventForm);
     $("#meolCancel").addEventListener("click", resetMeolForm);
+    $("#galleryCancel").addEventListener("click", resetGalleryForm);
     $("#userRefresh").addEventListener("click", loadUsers);
     $("#eventRefresh").addEventListener("click", loadEvents);
     $("#meolRefresh").addEventListener("click", loadMeols);
+    $("#galleryRefresh").addEventListener("click", loadGallery);
     $("#meolFilter").addEventListener("change", loadMeols);
 
     async function start() {
@@ -660,12 +800,13 @@
         resetUserForm();
         resetEventForm();
         resetMeolForm();
+        resetGalleryForm();
         try {
             await loadReferences();
         } catch (error) {
             setStatus("#adminStatus", `Référentiels indisponibles : ${error.message}`);
         }
-        await Promise.all([loadUsers(), loadEvents(), loadMeols()]);
+        await Promise.all([loadUsers(), loadEvents(), loadGallery(), loadMeols()]);
         activateTab("users");
     }
 

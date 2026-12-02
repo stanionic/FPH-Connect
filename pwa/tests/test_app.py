@@ -1,4 +1,6 @@
+import io
 import json
+from email.message import Message
 from unittest.mock import patch
 
 from pwa.app import create_app
@@ -24,10 +26,28 @@ class InvalidJSONResponse(APIResponse):
         return b"not-json"
 
 
+class ImageAPIResponse:
+    status = 200
+
+    def __init__(self):
+        self.headers = Message()
+        self.headers["Content-Type"] = "image/jpeg"
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return None
+
+    def read(self):
+        return b"\xff\xd8\xffimage"
+
+
 def test_pwa_pages_and_manifest():
     client = create_app().test_client()
 
     page = client.get("/")
+    admin = client.get("/admin")
     offline = client.get("/offline")
     not_found = client.get("/missing-page")
     manifest = client.get("/manifest.webmanifest")
@@ -50,31 +70,46 @@ def test_pwa_pages_and_manifest():
     assert worker.status_code == 200
     assert worker.headers["Service-Worker-Allowed"] == "/"
     assert worker.headers["Cache-Control"] == "no-cache"
-    assert b"fph-connect-shell-v11" in worker.data
+    assert b"fph-connect-shell-v16" in worker.data
+    assert b'id="galleryHeading"' in page.data
+    assert b'id="galleryList"' in page.data
+    assert b'aria-roledescription="carrousel"' in page.data
+    assert b'id="galleryToggleAutoplay"' in page.data
+    assert b'id="galleryPrevious"' in page.data
+    assert b'id="galleryNext"' in page.data
+    assert b'<h2 id="churchHeading">MEOLs affili\xc3\xa9es</h2>' in page.data
+    assert b'data-tab="gallery"' in admin.data
+    assert b'id="galleryForm"' in admin.data
+
 
 def test_navigation_uses_labeled_icons_and_has_social_contact():
     page = create_app().test_client().get("/")
     navigation = page.data.split(b'<nav class="site-nav"', 1)[1].split(b"</nav>", 1)[0]
 
     assert b'aria-label="Accueil"' in navigation
-    assert b'aria-label="Partage"' in navigation
+    assert b'aria-label="Documents"' in navigation
+    assert b'<use href="#icon-documents"/>' in navigation
     assert b'aria-label="Impression"' in navigation
     assert b'aria-label="Application Kivy"' in navigation
-    assert b'<span>' not in navigation
-    assert b'class="site-nav-social"' in navigation
-    assert b'href="https://wa.me/50948592888"' in navigation
+    assert b'aria-label="Sociomedia"' in navigation
+    assert b'SOCIOMEDIA' not in navigation
+    assert b'class="site-nav-sociomedia"' in navigation
+    assert b'href="#socialMedia"' in navigation
+    assert b"https://wa.me/50948592888" not in navigation
 
 
 def test_footer_links_each_social_profile_once():
     page = create_app().test_client().get("/")
-    social_links = page.data.split(b'<nav class="social-links"', 1)[1].split(b"</nav>", 1)[0]
+    social_links = page.data.split(b'<nav class="social-links', 1)[1].split(b"</nav>", 1)[0]
 
-    assert b'<nav class="social-links" aria-label="R\xc3\xa9seaux sociaux">' in page.data
+    assert b'<nav class="social-links footer-social-panel" aria-label="R\xc3\xa9seaux sociaux">' in page.data
+    assert b'<h2 id="socialMedia">CONTACT</h2>' in social_links
     for link in (
-        b'<a href="https://youtube.com/@rtnv-news?si=5RdbvI1ccpBZtaGG" target="_blank" rel="noopener noreferrer">YouTube \xc2\xb7 RTNV News</a>',
-        b'<a href="https://www.facebook.com/share/p/1A5pVVMTAv/" target="_blank" rel="noopener noreferrer">Facebook</a>',
-        b'<a href="https://www.tiktok.com/@fednovha_n221?_r=1&amp;_t=ZP-9Bs7Aol8pix" target="_blank" rel="noopener noreferrer">TikTok \xc2\xb7 @fednovha_n221</a>',
-        b'<a href="https://x.com/RTNV2021" target="_blank" rel="noopener noreferrer">X \xc2\xb7 @RTNV2021</a>',
+        b'href="https://youtube.com/@rtnv-news?si=5RdbvI1ccpBZtaGG"',
+        b'href="https://www.facebook.com/share/p/1A5pVVMTAv/"',
+        b'href="https://www.tiktok.com/@fednovha_n221?_r=1&amp;_t=ZP-9Bs7Aol8pix"',
+        b'href="https://x.com/RTNV2021"',
+        b'href="https://wa.me/50948592888"',
     ):
         assert social_links.count(link) == 1
 
@@ -89,10 +124,27 @@ def test_kivy_launch_uses_desktop_api_url():
     script = client.get("/static/js/app.js")
 
     assert b'data-kivy-api-url="https://api.fph.example"' in page.data
+    assert b'data-android-download-url="/download/android"' in page.data
+    assert b'data-windows-download-url="/download/windows"' in page.data
     assert config.json["kivy_api_url"] == "https://api.fph.example"
     assert config.headers["Cache-Control"] == "no-store"
     assert b'new URL("fph-connect://launch")' in script.data
     assert b'launchUrl.searchParams.set("api", kivyLaunchButton.dataset.kivyApiUrl)' in script.data
+
+
+def test_app_download_endpoints_redirect_to_configured_release_assets():
+    app = create_app()
+    app.config["ANDROID_DOWNLOAD_URL"] = "https://downloads.example/fph-connect.apk"
+    app.config["WINDOWS_DOWNLOAD_URL"] = "https://downloads.example/fph-connect.zip"
+    client = app.test_client()
+
+    android = client.get("/download/android")
+    windows = client.get("/download/windows")
+
+    assert android.status_code == 302
+    assert android.headers["Location"] == app.config["ANDROID_DOWNLOAD_URL"]
+    assert windows.status_code == 302
+    assert windows.headers["Location"] == app.config["WINDOWS_DOWNLOAD_URL"]
 
 
 def test_login_is_proxied_without_enabling_cross_origin_requests():
@@ -217,3 +269,48 @@ def test_api_unavailable_returns_service_error():
 
     assert response.status_code == 502
     assert "indisponible" in response.json["detail"]
+
+
+def test_gallery_routes_proxy_public_images_and_admin_uploads():
+    client = create_app().test_client()
+    captured = {}
+    headers = {"Authorization": "Bearer admin-session"}
+
+    def fake_urlopen(req, timeout):
+        captured["url"] = req.full_url
+        captured["method"] = req.method
+        captured["authorization"] = req.get_header("Authorization")
+        captured["content_type"] = req.get_header("Content-type")
+        captured["body"] = req.data
+        if req.full_url.endswith("/image"):
+            return ImageAPIResponse()
+        status = 201 if req.method == "POST" else 200
+        return APIResponse([{"id": "image-1"}], status=status)
+
+    with patch("pwa.app.urlopen", side_effect=fake_urlopen):
+        public = client.get("/api/gallery")
+        image = client.get("/api/gallery/image-1/image")
+        unauthorized = client.get("/api/admin/gallery")
+        uploaded = client.post(
+            "/api/admin/gallery",
+            data={
+                "title": "Activité FPH",
+                "caption": "Rencontre annuelle",
+                "is_published": "true",
+                "file": (io.BytesIO(b"\xff\xd8\xffimage"), "activity.jpeg"),
+            },
+            headers=headers,
+        )
+
+    assert public.status_code == 200
+    assert public.json == [{"id": "image-1", "image_url": "/api/gallery/image-1/image"}]
+    assert image.status_code == 200
+    assert image.mimetype == "image/jpeg"
+    assert image.data == b"\xff\xd8\xffimage"
+    assert unauthorized.status_code == 401
+    assert uploaded.status_code == 201
+    assert captured["url"].endswith("/api/v1/admin/gallery")
+    assert captured["method"] == "POST"
+    assert captured["authorization"] == "Bearer admin-session"
+    assert captured["content_type"].startswith("multipart/form-data; boundary=")
+    assert b"Activit\xc3\xa9 FPH" in captured["body"]

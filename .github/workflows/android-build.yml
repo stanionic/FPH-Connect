@@ -9,6 +9,12 @@ on:
     paths:
       - "client/**"
       - ".github/workflows/android-build.yml"
+      - "scripts/build_executables.py"
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
 
 jobs:
   build-apk:
@@ -63,16 +69,22 @@ jobs:
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" -ne 0 ]; then
-            # La vraie cause est AU-DESSUS du footer generique de buildozer. On isole le bloc
-            # qui precede « Buildozer failed to execute the last command », plus les signatures
-            # d'erreur cles, et on les replie en UNE annotation multi-ligne (visible sans login).
-            foot=$(grep -nE "Buildozer failed to execute the last command|The error might be hidden" build.log | head -n1 | cut -d: -f1)
-            if [ -n "$foot" ]; then sed -n "$(( foot > 45 ? foot - 45 : 1 )),${foot}p" build.log > err.txt; else tail -n 45 build.log > err.txt; fi
-            grep -iE "Traceback|No module named|Could not|not found|Command .* failed|BUILD FAILED|FAILURE:|What went wrong|ERROR:|recipe .* failed|aidl|ndk|cython|gradle" build.log | tail -n 20 >> err.txt
+            sed -r 's/\x1B\[[0-9;]*[mK]//g' build.log > build.clean.log
+            grep -iE "Traceback|No module named|Could not|not found|Command .* failed|BUILD FAILED|FAILURE:|What went wrong|ERROR:|recipe .* failed|aidl|ndk|cython|gradle" build.clean.log \
+              | grep -vE '^# +[A-Z_]+=' | tail -n 35 > err.txt || true
+            if [ ! -s err.txt ]; then
+              tail -n 50 build.clean.log | grep -vE '^# +[A-Z_]+=' > err.txt
+            fi
             body=$(sed 's/%/%%/g' err.txt | sed ':a;N;$!ba;s/\n/%0A/g')
-            echo "::error::buildozer exit=$status root-cause:%0A${body:0:3500}"
+            echo "::error::buildozer exit=$status diagnostic:%0A${body:0:3500}"
             exit "$status"
           fi
+          apk=$(find bin -maxdepth 1 -type f -name '*.apk' | head -n 1)
+          if [ -z "$apk" ]; then
+            echo "::error::Buildozer succeeded but no APK was produced."
+            exit 1
+          fi
+          cp "$apk" bin/fph-connect-android.apk
 
       - name: Upload build log (always)
         if: always()
@@ -85,6 +97,61 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: fph-connect-beta-apk
-          path: client/bin/*.apk
+          name: fph-connect-android
+          path: client/bin/fph-connect-android.apk
           if-no-files-found: error
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install client and packaging dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r client/requirements.txt pyinstaller
+
+      - name: Build and self-test Windows client
+        run: python scripts/build_executables.py --target client --out dist
+
+      - name: Package portable Windows client
+        shell: pwsh
+        run: Compress-Archive -Path dist/FPHConnect -DestinationPath dist/fph-connect-windows.zip -CompressionLevel Optimal
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: fph-connect-windows
+          path: dist/fph-connect-windows.zip
+          if-no-files-found: error
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-apk, build-windows]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: fph-connect-android
+          path: release-assets
+
+      - name: Download Windows package
+        uses: actions/download-artifact@v4
+        with:
+          name: fph-connect-windows
+          path: release-assets
+
+      - name: Publish beta release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: FPH Connect ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          prerelease: true
+          files: release-assets/*

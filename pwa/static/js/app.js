@@ -78,12 +78,12 @@
     let organizationOffset = 0;
 
     const kivyLaunchButton = document.querySelector("#kivyLaunch");
-    // Hide button if no KIVY_API_URL configured
-    if (!kivyLaunchButton.dataset.kivyApiUrl) {
-        kivyLaunchButton.style.display = "none";
-    }
     const kivyLaunchDialog = document.querySelector("#kivyLaunchDialog");
     const kivyLaunchClose = document.querySelector("#kivyLaunchClose");
+    const kivyLaunchMessage = document.querySelector("#kivyLaunchMessage");
+    const kivyIOSNotice = document.querySelector("#kivyIOSNotice");
+    const kivyAndroidDownload = document.querySelector("#kivyAndroidDownload");
+    const kivyWindowsDownload = document.querySelector("#kivyWindowsDownload");
     let kivyLaunchTimer = null;
 
     function cancelKivyLaunchFallback() {
@@ -91,8 +91,12 @@
         kivyLaunchTimer = null;
     }
 
-    function showKivyLaunchHelp() {
+    function showKivyLaunchHelp(message, isIOS = false) {
         if (!kivyLaunchDialog) return;
+        if (kivyLaunchMessage) kivyLaunchMessage.textContent = message;
+        if (kivyIOSNotice) kivyIOSNotice.hidden = !isIOS;
+        if (kivyAndroidDownload) kivyAndroidDownload.hidden = isIOS;
+        if (kivyWindowsDownload) kivyWindowsDownload.hidden = isIOS;
         if (!kivyLaunchDialog.open) {
             if (typeof kivyLaunchDialog.showModal === "function") kivyLaunchDialog.showModal();
             else kivyLaunchDialog.setAttribute("open", "");
@@ -107,6 +111,20 @@
 
     if (kivyLaunchButton) {
         kivyLaunchButton.addEventListener("click", () => {
+            const userAgent = navigator.userAgent || "";
+            const isIOS = /iPad|iPhone|iPod/i.test(userAgent)
+                || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+            if (/Android/i.test(userAgent)) {
+                window.location.assign(kivyLaunchButton.dataset.androidDownloadUrl);
+                return;
+            }
+            if (isIOS) {
+                showKivyLaunchHelp(
+                    "L'installation native iPhone/iPad est reportée. Utilisez la PWA depuis l'écran d'accueil.",
+                    true
+                );
+                return;
+            }
             const launchUrl = new URL("fph-connect://launch");
             if (kivyLaunchButton.dataset.kivyApiUrl) {
                 launchUrl.searchParams.set("api", kivyLaunchButton.dataset.kivyApiUrl);
@@ -115,11 +133,13 @@
             try {
                 window.location.href = launchUrl.toString();
             } catch {
-                showKivyLaunchHelp();
+                showKivyLaunchHelp("Le navigateur n'a pas pu ouvrir FPH Connect. Téléchargez l'application pour Windows ou Android.");
                 return;
             }
             kivyLaunchTimer = window.setTimeout(() => {
-                if (!document.hidden) showKivyLaunchHelp();
+                if (!document.hidden) {
+                    showKivyLaunchHelp("Application Windows introuvable. Téléchargez-la, puis relancez ce bouton.");
+                }
             }, 1800);
         });
         if (kivyLaunchClose) kivyLaunchClose.addEventListener("click", closeKivyLaunchHelp);
@@ -261,6 +281,87 @@
             events.length ? `${events.length} événement(s) publié(s).` : "Aucun événement publié pour le moment.";
     }
 
+    const GALLERY_AUTOPLAY_DELAY = 5000;
+    const galleryPrefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let gallerySlideIndex = 0;
+    let galleryAutoplayEnabled = !galleryPrefersReducedMotion;
+    let galleryAutoplayTimer = null;
+    let galleryHoverPaused = false;
+    let galleryFocusPaused = false;
+
+    function updateGalleryAutoplayButton() {
+        const button = document.querySelector("#galleryToggleAutoplay");
+        if (!button) return;
+        button.textContent = galleryAutoplayEnabled ? "Pause" : "Lecture";
+        button.setAttribute(
+            "aria-label",
+            galleryAutoplayEnabled ? "Mettre le carrousel en pause" : "Démarrer le carrousel"
+        );
+    }
+
+    function scheduleGalleryAutoplay() {
+        window.clearTimeout(galleryAutoplayTimer);
+        galleryAutoplayTimer = null;
+        const slides = document.querySelectorAll("#galleryList .gallery-card");
+        if (!galleryAutoplayEnabled || galleryHoverPaused || galleryFocusPaused ||
+            document.hidden || slides.length < 2) return;
+        galleryAutoplayTimer = window.setTimeout(() => {
+            showGallerySlide(gallerySlideIndex + 1);
+            scheduleGalleryAutoplay();
+        }, GALLERY_AUTOPLAY_DELAY);
+    }
+
+    function showGallerySlide(index) {
+        const slides = [...document.querySelectorAll("#galleryList .gallery-card")];
+        if (!slides.length) return;
+        gallerySlideIndex = (index + slides.length) % slides.length;
+        slides.forEach((slide, slideIndex) => {
+            slide.hidden = slideIndex !== gallerySlideIndex;
+        });
+        document.querySelector("#gallerySlideStatus").textContent =
+            `${gallerySlideIndex + 1} / ${slides.length}`;
+    }
+
+    function renderGallery(images) {
+        const list = document.querySelector("#galleryList");
+        const status = document.querySelector("#galleryStatus");
+        list.replaceChildren();
+        images.forEach((image, index) => {
+            const figure = document.createElement("figure");
+            figure.className = "gallery-card";
+            figure.setAttribute("role", "group");
+            figure.setAttribute("aria-roledescription", "diapositive");
+            figure.setAttribute("aria-label", `Visuel ${index + 1} sur ${images.length}`);
+            figure.hidden = index !== 0;
+            const photo = document.createElement("img");
+            photo.src = image.image_url;
+            photo.alt = image.title;
+            photo.loading = index === 0 ? "eager" : "lazy";
+            photo.decoding = "async";
+            const caption = document.createElement("figcaption");
+            const title = document.createElement("h3");
+            title.textContent = image.title;
+            caption.append(title);
+            if (image.caption) {
+                const description = document.createElement("p");
+                description.textContent = image.caption;
+                caption.append(description);
+            }
+            figure.append(photo, caption);
+            list.append(figure);
+        });
+        gallerySlideIndex = 0;
+        const controls = document.querySelector("#galleryControls");
+        controls.hidden = images.length < 2;
+        galleryAutoplayEnabled = !galleryPrefersReducedMotion;
+        updateGalleryAutoplayButton();
+        showGallerySlide(gallerySlideIndex);
+        scheduleGalleryAutoplay();
+        status.textContent = images.length
+            ? `${images.length} visuel(s) des activités de la FPH.`
+            : "Les visuels des activités seront bientôt publiés.";
+    }
+
     function renderUsers(users) {
         const list = document.querySelector("#userList");
         list.replaceChildren();
@@ -361,6 +462,17 @@
             const result = await publicApi("/api/events");
             renderEvents(result.data);
             if (result.cached) status.textContent = "Hors ligne — données publiques enregistrées sur cet appareil.";
+        } catch (error) {
+            status.textContent = error.message;
+        }
+    }
+
+    async function loadGallery() {
+        const status = document.querySelector("#galleryStatus");
+        try {
+            const result = await publicApi("/api/gallery");
+            renderGallery(result.data);
+            if (result.cached) status.textContent = "Hors ligne — liste des visuels enregistrée sur cet appareil.";
         } catch (error) {
             status.textContent = error.message;
         }
@@ -502,6 +614,41 @@
         organizationOffset += organizationPageSize;
         loadOrganizations();
     });
+    document.querySelector("#galleryPrevious")?.addEventListener("click", () => {
+        showGallerySlide(gallerySlideIndex - 1);
+        scheduleGalleryAutoplay();
+    });
+    document.querySelector("#galleryNext")?.addEventListener("click", () => {
+        showGallerySlide(gallerySlideIndex + 1);
+        scheduleGalleryAutoplay();
+    });
+    document.querySelector("#galleryToggleAutoplay")?.addEventListener("click", () => {
+        galleryAutoplayEnabled = !galleryAutoplayEnabled;
+        updateGalleryAutoplayButton();
+        scheduleGalleryAutoplay();
+    });
+    const galleryCarousel = document.querySelector(".gallery-carousel");
+    if (galleryCarousel) {
+        galleryCarousel.addEventListener("mouseenter", () => {
+            galleryHoverPaused = true;
+            scheduleGalleryAutoplay();
+        });
+        galleryCarousel.addEventListener("mouseleave", () => {
+            galleryHoverPaused = false;
+            scheduleGalleryAutoplay();
+        });
+        galleryCarousel.addEventListener("focusin", () => {
+            galleryFocusPaused = true;
+            scheduleGalleryAutoplay();
+        });
+        galleryCarousel.addEventListener("focusout", event => {
+            if (!galleryCarousel.contains(event.relatedTarget)) {
+                galleryFocusPaused = false;
+                scheduleGalleryAutoplay();
+            }
+        });
+    }
+    document.addEventListener("visibilitychange", scheduleGalleryAutoplay);
 
     function updateConnection() {
         const online = navigator.onLine;
@@ -514,6 +661,7 @@
     updateConnection();
     loadChurches();
     loadEvents();
+    loadGallery();
 
     if (accessToken) {
         api("/api/me").then(showAccount).catch(() => showLoggedOut());
