@@ -421,3 +421,222 @@ input:focus, select:focus, .admin-form textarea:focus { border-color: #4b8fc1; b
     .footer-cta { gap: 15px; margin: 18px auto 10px; padding: 22px 20px 24px; }
     .footer-cta-button { width: 100%; }
 }
+
+/* Landing page composition matching the FPH Connect reference */
+body {
+    background: #eef3f8;
+}
+
+.site-header {
+    height: 108px;
+    min-height: 108px;
+    padding-right: max(24px, calc((100% - 1040px) / 2));
+    padding-left: max(24px, calc((100% - 1040px) / 2));
+    background: #fff;
+    border-bottom: 0;
+    box-shadow: none;
+}
+
+.brand {
+    gap: 14px;
+    color: #1b2d3a;
+    font-size: 1.28rem;
+}
+
+.brand img {
+    width: 56px;
+    height: 56px;
+    border: 1px solid #dfe7ef;
+    border-radius: 11px;
+    box-shadow: 0 3px 10px rgba(23, 58, 91, .12);
+}
+
+.brand strong {
+    font-weight: 800;
+}
+
+.site-nav {
+    margin-right: 1px;
+    gap: 6px;
+}
+
+.site-nav a,
+.site-nav-launch {
+    width: 54px;
+    height: 54px;
+    min-height: 54px;
+    padding: 14px;
+    border: 0;
+    border-radius: 13px;
+    color: #53677c;
+}
+
+.site-nav a:hover,
+.site-nav a[aria-current="page"] {
+    background: #edf3f8;
+}
+
+.site-nav .icon {
+    width: 25px;
+    height: 25px;
+    stroke-width: 1.7;
+}
+
+.site-nav-sociomedia,
+.site-nav-launch {
+    display: none;
+}
+
+.connection-status {
+    display: none;
+}
+
+main {
+    width: min(100% - 40px, 1040px);
+}
+
+.hero {
+    height: 276px;
+    margin: 44px 0 32px;
+    padding: 64px 56px 52px;
+    border: 0;
+    border-radius: 38px 38px 38px 38px;
+    background:
+        radial-gradient(ellipse 420px 390px at 108% -10%, #eef3f8 0 62%, transparent 63%),
+        linear-gradient(112deg, #123f70 0%, #164b82 48%, #2774a5 100%);
+    box-shadow: 0 18px 34px rgba(23, 58, 91, .10);
+}
+
+.hero::after {
+    display: none;
+}
+
+.hero .eyebrow {
+    margin-bottom: 16px;
+    color: #d2e3f4;
+    font-size: .78rem;
+    letter-spacing: .16em;
+}
+
+.hero h1 {
+    margin-bottom: 16px;
+    color: #fff;
+    font-size: 3.25rem;
+    line-height: 1.05;
+    letter-spacing: -.045em;
+}
+
+.hero > p:last-child {
+    max-width: 830px;
+    color: #fff;
+    font-size: 1.28rem;
+    line-height: 1.45;
+}
+
+.gallery-section,
+.content-section.gallery-section {
+    margin: 0 0 28px;
+    padding: 36px 30px 31px;
+    background: #fff;
+    border: 1px solid #dfe6ed;
+    border-radius: 32px;
+    box-shadow: 0 12px 26px rgba(23, 58, 91, .08);
+}
+
+.gallery-section .section-heading {
+    margin-bottom: 18px;
+}
+
+.gallery-section .eyebrow {
+    margin-bottom: 13px;
+    color: #174a7e;
+    font-size: .82rem;
+    letter-spacing: .16em;
+}
+
+.gallery-section h2 {
+    color: #1b2d4a;
+    font-size: 2rem;
+    letter-spacing: -.035em;
+}
+
+.gallery-section .list-status {
+    min-height: 0;
+    margin: 26px 0 0 20px;
+    padding: 0;
+    color: #5f6f83;
+    background: transparent;
+    border: 0;
+    font-size: 1.08rem;
+}
+
+@media (max-width: 760px) {
+    .site-header {
+        height: 78px;
+        min-height: 78px;
+        padding: 10px 16px;
+    }
+
+    .brand img {
+        width: 48px;
+        height: 48px;
+    }
+
+    .brand {
+        font-size: 1.05rem;
+    }
+
+    .site-nav {
+        width: auto;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        grid-template-columns: none;
+    }
+
+    .site-nav a {
+        width: 44px;
+        height: 44px;
+        min-height: 44px;
+        flex-direction: row;
+        padding: 10px;
+    }
+
+    main {
+        width: min(100% - 24px, 1040px);
+    }
+
+    .hero {
+        height: auto;
+        min-height: 250px;
+        margin: 20px 0 18px;
+        padding: 52px 28px 42px;
+        border-radius: 26px;
+        background:
+            radial-gradient(ellipse 280px 260px at 112% -20%, #eef3f8 0 58%, transparent 59%),
+            linear-gradient(112deg, #123f70 0%, #164b82 48%, #2774a5 100%);
+    }
+
+    .hero h1 {
+        font-size: clamp(2.2rem, 10vw, 3.25rem);
+    }
+
+    .hero > p:last-child {
+        font-size: 1.08rem;
+    }
+
+    .gallery-section,
+    .content-section.gallery-section {
+        padding: 28px 22px;
+        border-radius: 24px;
+    }
+
+    .gallery-section h2 {
+        font-size: 1.65rem;
+    }
+
+    .gallery-section .list-status {
+        margin-left: 12px;
+        font-size: 1rem;
+    }
+}

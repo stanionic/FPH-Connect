@@ -474,7 +474,7 @@
             renderGallery(result.data);
             if (result.cached) status.textContent = "Hors ligne — liste des visuels enregistrée sur cet appareil.";
         } catch (error) {
-            status.textContent = error.message;
+            status.textContent = "Le serveur FPH est temporairement indisponible.";
         }
     }
 
@@ -652,9 +652,13 @@
 
     function updateConnection() {
         const online = navigator.onLine;
-        document.querySelector("#connectionStatus").textContent = online ? "En ligne" : "Hors ligne";
-        document.querySelector("#connectionStatus").classList.toggle("offline", !online);
-        document.querySelector("#offlineNotice").hidden = online;
+        const status = document.querySelector("#connectionStatus");
+        if (status) {
+            status.textContent = online ? "En ligne" : "Hors ligne";
+            status.classList.toggle("offline", !online);
+        }
+        const offlineNotice = document.querySelector("#offlineNotice");
+        if (offlineNotice) offlineNotice.hidden = online;
     }
     window.addEventListener("online", updateConnection);
     window.addEventListener("offline", updateConnection);
