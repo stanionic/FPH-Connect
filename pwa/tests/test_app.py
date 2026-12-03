@@ -70,13 +70,18 @@ def test_pwa_pages_and_manifest():
     assert worker.status_code == 200
     assert worker.headers["Service-Worker-Allowed"] == "/"
     assert worker.headers["Cache-Control"] == "no-cache"
-    assert b"fph-connect-shell-v16" in worker.data
+    assert b"fph-connect-shell-v17" in worker.data
     assert b'id="galleryHeading"' in page.data
     assert b'id="galleryList"' in page.data
     assert b'aria-roledescription="carrousel"' in page.data
     assert b'id="galleryToggleAutoplay"' in page.data
     assert b'id="galleryPrevious"' in page.data
     assert b'id="galleryNext"' in page.data
+    assert b'id="loggedOutActions"' in page.data
+    assert b'id="showLoginButton"' in page.data
+    assert b'Votre session reste ouverte dans cet onglet.' in page.data
+    assert b'id="loginForm" class="login-form" hidden' in page.data
+    assert b'id="churchSection" class="content-section" aria-labelledby="churchHeading" hidden' in page.data
     assert b'<h2 id="churchHeading">MEOLs affili\xc3\xa9es</h2>' in page.data
     assert b'data-tab="gallery"' in admin.data
     assert b'id="galleryForm"' in admin.data

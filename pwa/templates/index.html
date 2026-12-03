@@ -36,28 +36,25 @@
             <p class="eyebrow">Espace membre</p>
             <h2 id="accountHeading">Connexion</h2>
         </div>
-
-    
-    <button id="logoutButton" class="button button-secondary" type="button" hidden>Déconnexion</button>
+        <button id="logoutButton" class="button button-secondary" type="button" hidden>Déconnexion</button>
     </div>
 
-    <form id="loginForm" class="login-form">
+    <div id="loggedOutActions">
+        <p class="form-note">Votre session reste ouverte dans cet onglet. Les données privées ne sont pas enregistrées hors ligne.</p>
+        <div class="button-group">
+            <button id="showLoginButton" class="button" type="button" aria-controls="loginForm" aria-expanded="false">Se connecter</button>
+            <a href="/register" class="button button-secondary">S'inscrire</a>
+        </div>
+    </div>
 
-        
-        <!-- Removed hidden signup form as separate page is used -->
-        
-
+    <form id="loginForm" class="login-form" hidden>
         <label for="identifier">E-mail ou nom d'utilisateur</label>
         <input id="identifier" name="identifier" autocomplete="username" required>
         <label for="password">Mot de passe</label>
         <input id="password" name="password" type="password" autocomplete="current-password" required>
-        <div class="button-group">
-    <button class="button" type="submit">Se connecter</button>
-    <a href="/register" class="button button-secondary">S'inscrire</a>
-</div>
-
-        <p class="form-note">Votre session reste ouverte dans cet onglet. Les données privées ne sont pas enregistrées hors ligne.</p>
+        <button class="button" type="submit">Se connecter</button>
     </form>
+
     <div id="accountDetails" hidden>
         <p id="welcomeMessage" class="welcome-message"></p>
         <form id="changePasswordForm" class="login-form" hidden>
@@ -190,7 +187,7 @@
 
 </section>
 
-<section class="content-section" aria-labelledby="churchHeading">
+<section id="churchSection" class="content-section" aria-labelledby="churchHeading" hidden>
     <div class="section-heading">
         <div>
             <p class="eyebrow">Répertoire public</p>

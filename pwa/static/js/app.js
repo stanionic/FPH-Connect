@@ -66,6 +66,8 @@
         }
     }
     const loginForm = document.querySelector("#loginForm");
+    const loggedOutActions = document.querySelector("#loggedOutActions");
+    const showLoginButton = document.querySelector("#showLoginButton");
     const authMessage = document.querySelector("#authMessage");
     const accountDetails = document.querySelector("#accountDetails");
     const logoutButton = document.querySelector("#logoutButton");
@@ -73,6 +75,7 @@
     const adminSection = document.querySelector("#adminSection");
     const adminChurchSection = document.querySelector("#adminChurchSection");
     const adminEventSection = document.querySelector("#adminEventSection");
+    const churchSection = document.querySelector("#churchSection");
     const organizationSection = document.querySelector("#organizationSection");
     const organizationPageSize = 100;
     let organizationOffset = 0;
@@ -184,6 +187,7 @@
     }
 
     function showAccount(user) {
+        loggedOutActions.hidden = true;
         loginForm.hidden = true;
         accountDetails.hidden = false;
         logoutButton.hidden = false;
@@ -208,6 +212,8 @@
             adminChurchSection.hidden = true;
             adminEventSection.hidden = true;
         }
+        churchSection.hidden = false;
+        loadChurches();
         organizationSection.hidden = false;
         organizationOffset = 0;
         loadOrganizations();
@@ -216,7 +222,9 @@
     function showLoggedOut() {
         accessToken = null;
         storeToken(null);
-        loginForm.hidden = false;
+        loggedOutActions.hidden = false;
+        showLoginButton.setAttribute("aria-expanded", "false");
+        loginForm.hidden = true;
         accountDetails.hidden = true;
         logoutButton.hidden = true;
         changePasswordForm.hidden = true;
@@ -226,6 +234,10 @@
         adminSection.hidden = true;
         adminChurchSection.hidden = true;
         adminEventSection.hidden = true;
+        churchSection.hidden = true;
+        document.querySelector("#churchSearch").reset();
+        document.querySelector("#churchList").replaceChildren();
+        document.querySelector("#churchStatus").textContent = "";
         organizationSection.hidden = true;
         document.querySelector("#organizationList").replaceChildren();
         document.querySelector("#organizationStatus").textContent = "";
@@ -550,6 +562,13 @@
         }
     });
 
+    showLoginButton.addEventListener("click", () => {
+        loggedOutActions.hidden = true;
+        loginForm.hidden = false;
+        showLoginButton.setAttribute("aria-expanded", "true");
+        document.querySelector("#identifier").focus();
+    });
+
     logoutButton.addEventListener("click", async () => {
         let logoutError = null;
         try {
@@ -663,7 +682,6 @@
     window.addEventListener("online", updateConnection);
     window.addEventListener("offline", updateConnection);
     updateConnection();
-    loadChurches();
     loadEvents();
     loadGallery();
 
