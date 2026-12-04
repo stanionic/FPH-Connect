@@ -37,7 +37,7 @@ Le partage ne dépend pas d'un appareil approuvé, contrairement à la zone tamp
 depuis un simple navigateur. La taille maximale suit `FPH_MAX_UPLOAD_MB` (20 Mo par défaut).
 
 ### Autorisations accordées par le SuperAdmin
-Les droits `document:share`, `document:read`, `document:organize` et `print:use` peuvent être accordés
+Les droits `document:share`, `document:read`, `document:organize`, `print:use` et `server:access` peuvent être accordés
 **nommément** à n'importe quel compte, en plus des droits de son rôle :
 
 - `GET /api/v1/users/permissions/catalog` : catalogue des droits accordables ;
@@ -47,6 +47,9 @@ Les droits `document:share`, `document:read`, `document:organize` et `print:use`
 
 Dans la console `/admin`, ces cases se trouvent dans le formulaire utilisateur
 (« Autorisations supplémentaires ») ; le client Kivy propose les mêmes cases.
+`server:access` est réservé au personnel actif affecté à la FPH. Il affiche le bouton « Serveur » dans
+le navbar et autorise le téléchargement des clients Kivy pour Android et Windows ; l'API revérifie
+ce droit à chaque demande.
 
 ## Limites réelles
 - **Les PDF ne sont pas lus** (pas d'extraction de texte, pas d'OCR) : leur classement repose sur le nom du fichier.

@@ -82,6 +82,17 @@ def me(user: User = Depends(get_current_user)):
     return user_out(user)
 
 
+@router.get("/server-access")
+def check_server_access(user: User = Depends(get_current_user)):
+    from ..permissions import has_server_access
+    if not has_server_access(user):
+        raise HTTPException(
+            403,
+            "Accès refusé : seul le personnel affecté à la FPH et autorisé par un SuperAdmin peut accéder à ce serveur.",
+        )
+    return {"allowed": True, "user_id": user.id, "role": user.role.code}
+
+
 @router.post("/change-password", status_code=204)
 def change_password(body: PasswordChange, request: Request,
                     user: User = Depends(get_current_user), db: Session = Depends(get_db)):

@@ -19,6 +19,7 @@
         <symbol id="icon-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7 6.6 4.4"/></symbol>
         <symbol id="icon-documents" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 9h18"/></symbol>
         <symbol id="icon-printer" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 12h.01"/></symbol>
+        <symbol id="icon-server" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
         <symbol id="icon-mobile" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/></symbol>
         <symbol id="icon-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5m-5 5V3"/></symbol>
         <symbol id="icon-login" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></symbol>
@@ -38,21 +39,20 @@
             <a href="/" aria-label="Accueil" title="Accueil" {% if request.path == "/" %}aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg></a>
             <a href="/partage" aria-label="Documents" title="Documents" {% if request.path == "/partage" %}aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#icon-documents"/></svg></a>
             <a href="/impression" aria-label="Impression" title="Impression" {% if request.path == "/impression" %}aria-current="page"{% endif %}><svg class="icon" aria-hidden="true"><use href="#icon-printer"/></svg></a>
-            <a class="site-nav-sociomedia" href="#socialMedia" aria-label="Sociomedia" title="Réseaux sociaux FPH"><svg class="icon" aria-hidden="true"><use href="#icon-share"/></svg></a>
-            <button id="kivyLaunch" class="site-nav-launch" type="button"
+            <button id="kivyLaunch" class="site-nav-launch" type="button" hidden
                     data-kivy-api-url="{{ config.KIVY_API_URL }}"
                     data-android-download-url="{{ url_for('download_android') }}"
                     data-windows-download-url="{{ url_for('download_windows') }}"
-                    aria-label="Application Kivy" title="Application Kivy"
-                    aria-haspopup="dialog" aria-controls="kivyLaunchDialog"><svg class="icon" aria-hidden="true"><use href="#icon-mobile"/></svg></button>
+                    aria-label="Application Kivy" title="Serveur"
+                    aria-haspopup="dialog" aria-controls="kivyLaunchDialog"><svg class="icon" aria-hidden="true"><use href="#icon-server"/></svg></button>
         </nav>
     </header>
     <dialog id="kivyLaunchDialog" class="launch-dialog" aria-labelledby="kivyLaunchTitle">
-        <h2 id="kivyLaunchTitle">Application FPH Connect</h2>
-        <p id="kivyLaunchMessage">Le navigateur n'a pas pu ouvrir l'application.</p>
-        <div class="button-group">
-            <a id="kivyAndroidDownload" class="button" href="{{ url_for('download_android') }}"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>Télécharger l'APK Android</a>
-            <a id="kivyWindowsDownload" class="button button-secondary" href="{{ url_for('download_windows') }}"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>Télécharger pour Windows</a>
+        <h2 id="kivyLaunchTitle">Serveur</h2>
+        <p id="kivyLaunchMessage">Le navigateur n'a pas pu ouvrir le serveur.</p>
+        <div id="kivyLaunchActions" class="button-group">
+            <button id="kivyAndroidDownload" class="button app-download-button" type="button" data-download-url="{{ url_for('download_android') }}" data-download-name="fph-connect-android.apk"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>Télécharger l'APK Android</button>
+            <button id="kivyWindowsDownload" class="button button-secondary app-download-button" type="button" data-download-url="{{ url_for('download_windows') }}" data-download-name="fph-connect-windows.zip"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>Télécharger pour Windows</button>
         </div>
         <p id="kivyIOSNotice" hidden>La version native iPhone/iPad n'est pas encore disponible. Vous pouvez installer la PWA depuis le menu de partage du navigateur.</p>
         <button id="kivyLaunchClose" class="button" type="button">Fermer</button>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "fph-connect-shell-v17";
+const CACHE_NAME = "fph-connect-shell-v18";
 const APP_SHELL = [
     "/",
     "/admin",

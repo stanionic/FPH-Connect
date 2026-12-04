@@ -38,11 +38,16 @@ def _require_superadmin(admin: User) -> None:
         raise HTTPException(403, "Seul le SuperAdmin peut accorder ces autorisations")
 
 
-def _clean_permissions(values: list[str]) -> list[str]:
+def _clean_permissions(values: list[str], role_code: str | None = None) -> list[str]:
     cleaned: list[str] = []
     for value in values or []:
         if value not in SHAREABLE_CODES:
             raise HTTPException(422, f"Autorisation inconnue : {value}")
+        if value == "server:access" and role_code == "public":
+            raise HTTPException(
+                422,
+                "Seuls les comptes affectés à la FPH (rôle non public) peuvent être autorisés à accéder au serveur.",
+            )
         if value not in cleaned:
             cleaned.append(value)
     return cleaned
@@ -87,7 +92,7 @@ def create_user(body: UserCreate, request: Request,
     extra_permissions: list[str] = []
     if body.extra_permissions:
         _require_superadmin(admin)
-        extra_permissions = _clean_permissions(body.extra_permissions)
+        extra_permissions = _clean_permissions(body.extra_permissions, role.code)
     u = User(email=body.email.lower(), username=body.username.lower() if body.username else None,
              full_name=body.full_name,
              password_hash=hash_password(body.password), role_id=role.id,
@@ -136,11 +141,13 @@ def update_user(user_id: str, body: UserUpdate, request: Request,
         raise HTTPException(403, "Droits insuffisants sur ce compte")
     data = body.model_dump(exclude_unset=True)
     changes: dict = {}
+    effective_role_code = u.role.code
     if "full_name" in data and data["full_name"] and data["full_name"] != u.full_name:
         u.full_name = data["full_name"]
         changes["full_name"] = True
     if data.get("role_code"):
         role = _role_for(admin, data["role_code"], db)
+        effective_role_code = role.code
         if role.id != u.role_id:
             u.role_id = role.id
             changes["role"] = role.code
@@ -182,11 +189,14 @@ def update_user(user_id: str, body: UserUpdate, request: Request,
                                                       AuthSession.revoked_at.is_(None))):
             s.revoked_at = now()
     if data.get("extra_permissions") is not None:
-        permissions = _clean_permissions(data["extra_permissions"])
+        permissions = _clean_permissions(data["extra_permissions"], effective_role_code)
         if permissions != list(u.extra_permissions or []):
             _require_superadmin(admin)
             u.extra_permissions = permissions
             changes["extra_permissions"] = permissions
+    elif effective_role_code == "public" and "server:access" in (u.extra_permissions or []):
+        u.extra_permissions = [p for p in (u.extra_permissions or []) if p != "server:access"]
+        changes["extra_permissions"] = u.extra_permissions
     if not changes:
         return user_out(u)
     try:
@@ -208,7 +218,7 @@ def set_permissions(user_id: str, body: PermissionsUpdate, request: Request,
     u = db.get(User, user_id)
     if u is None:
         raise HTTPException(404, "Utilisateur introuvable")
-    permissions = _clean_permissions(body.permissions)
+    permissions = _clean_permissions(body.permissions, u.role.code)
     if permissions != list(u.extra_permissions or []):
         u.extra_permissions = permissions
         audit(db, admin.id, "user.permissions_updated", "user", u.id,

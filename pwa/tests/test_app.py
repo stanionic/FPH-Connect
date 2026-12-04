@@ -43,6 +43,19 @@ class ImageAPIResponse:
         return b"\xff\xd8\xffimage"
 
 
+class DownloadResponse(io.BytesIO):
+    def __init__(self, data):
+        super().__init__(data)
+        self.headers = Message()
+        self.headers["Content-Length"] = str(len(data))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        self.close()
+
+
 def test_pwa_pages_and_manifest():
     client = create_app().test_client()
 
@@ -70,7 +83,7 @@ def test_pwa_pages_and_manifest():
     assert worker.status_code == 200
     assert worker.headers["Service-Worker-Allowed"] == "/"
     assert worker.headers["Cache-Control"] == "no-cache"
-    assert b"fph-connect-shell-v17" in worker.data
+    assert b"fph-connect-shell-v18" in worker.data
     assert b'id="galleryHeading"' in page.data
     assert b'id="galleryList"' in page.data
     assert b'aria-roledescription="carrousel"' in page.data
@@ -96,10 +109,9 @@ def test_navigation_uses_labeled_icons_and_has_social_contact():
     assert b'<use href="#icon-documents"/>' in navigation
     assert b'aria-label="Impression"' in navigation
     assert b'aria-label="Application Kivy"' in navigation
-    assert b'aria-label="Sociomedia"' in navigation
-    assert b'SOCIOMEDIA' not in navigation
-    assert b'class="site-nav-sociomedia"' in navigation
-    assert b'href="#socialMedia"' in navigation
+    assert b'<use href="#icon-server"/>' in navigation
+    assert b'id="kivyLaunch"' in navigation
+    assert navigation.index(b'aria-label="Impression"') < navigation.index(b'id="kivyLaunch"')
     assert b"https://wa.me/50948592888" not in navigation
 
 
@@ -137,19 +149,53 @@ def test_kivy_launch_uses_desktop_api_url():
     assert b'launchUrl.searchParams.set("api", kivyLaunchButton.dataset.kivyApiUrl)' in script.data
 
 
-def test_app_download_endpoints_redirect_to_configured_release_assets():
-    app = create_app()
-    app.config["ANDROID_DOWNLOAD_URL"] = "https://downloads.example/fph-connect.apk"
-    app.config["WINDOWS_DOWNLOAD_URL"] = "https://downloads.example/fph-connect.zip"
-    client = app.test_client()
+def test_app_downloads_require_server_access():
+    with patch.dict("os.environ", {
+        "FPH_ANDROID_DOWNLOAD_URL": "https://downloads.example/fph-connect.apk",
+        "FPH_WINDOWS_DOWNLOAD_URL": "https://downloads.example/fph-connect.zip",
+    }):
+        client = create_app().test_client()
 
-    android = client.get("/download/android")
-    windows = client.get("/download/windows")
+    assert client.post("/download/android").status_code == 401
+    def deny_server_access(req, timeout):
+        return APIResponse({"detail": "Accès refusé."}, status=403)
 
-    assert android.status_code == 302
-    assert android.headers["Location"] == app.config["ANDROID_DOWNLOAD_URL"]
-    assert windows.status_code == 302
-    assert windows.headers["Location"] == app.config["WINDOWS_DOWNLOAD_URL"]
+    with patch("pwa.app.urlopen", side_effect=deny_server_access) as upstream:
+        response = client.post("/download/windows", headers={"Authorization": "Bearer denied"})
+
+    assert response.status_code == 403
+    assert upstream.call_count == 1
+
+
+def test_authorized_users_can_download_kivy_release_assets():
+    assets = (
+        ("/download/android", "https://downloads.example/fph-connect.apk",
+         "application/vnd.android.package-archive", "fph-connect-android.apk"),
+        ("/download/windows", "https://downloads.example/fph-connect.zip",
+         "application/zip", "fph-connect-windows.zip"),
+    )
+    with patch.dict("os.environ", {
+        "FPH_ANDROID_DOWNLOAD_URL": assets[0][1],
+        "FPH_WINDOWS_DOWNLOAD_URL": assets[1][1],
+    }):
+        client = create_app().test_client()
+
+    for path, url, content_type, filename in assets:
+        def fake_urlopen(req, timeout):
+            if req.full_url.endswith("/api/v1/auth/server-access"):
+                return APIResponse({"allowed": True})
+            return DownloadResponse(b"application-binary")
+
+        with patch("pwa.app.urlopen", side_effect=fake_urlopen) as upstream:
+            response = client.post(path, headers={"Authorization": "Bearer approved"})
+
+        assert response.status_code == 200
+        assert response.data == b"application-binary"
+        assert response.mimetype == content_type
+        assert filename in response.headers["Content-Disposition"]
+        assert upstream.call_count == 2
+        assert upstream.call_args_list[0].args[0].full_url.endswith("/api/v1/auth/server-access")
+        assert upstream.call_args_list[1].args[0].full_url == url
 
 
 def test_login_is_proxied_without_enabling_cross_origin_requests():

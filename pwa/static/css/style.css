@@ -277,7 +277,7 @@ input:focus, select:focus, .admin-form textarea:focus { border-color: #4b8fc1; b
 
 @media (max-width: 640px) {
     .site-header { gap: 8px; }
-    .site-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-content: stretch; overflow: visible; padding: 2px 0 4px; }
+    .site-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-content: stretch; overflow: visible; padding: 2px 0 4px; }
     .site-nav a, .site-nav-launch { width: auto; height: auto; flex-direction: column; gap: 3px; min-width: 0; min-height: 50px; padding: 6px 2px; text-align: center; }
     .site-nav .icon { width: 16px; height: 16px; }
     .connection-status { margin-left: auto; }
@@ -482,9 +482,17 @@ body {
     stroke-width: 1.7;
 }
 
-.site-nav-sociomedia,
-.site-nav-launch {
-    display: none;
+.site-nav .site-nav-launch {
+    display: inline-flex;
+    color: #fff;
+    background: linear-gradient(135deg, #1d5b91, #174a7e);
+    box-shadow: 0 5px 13px rgba(23, 74, 126, .19);
+}
+
+.site-nav .site-nav-launch:hover {
+    background: var(--blue-dark);
+    box-shadow: 0 7px 17px rgba(23, 74, 126, .23);
+    transform: translateY(-1px);
 }
 
 .connection-status {

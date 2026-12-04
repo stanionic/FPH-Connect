@@ -3,12 +3,15 @@
 import json
 import logging
 import os
+import subprocess
+import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-from flask import Flask, jsonify, make_response, redirect, render_template, request, send_from_directory
+from flask import (Flask, Response, jsonify, make_response, redirect, render_template, request,
+                   send_file, send_from_directory, stream_with_context)
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -29,6 +32,7 @@ def create_app() -> Flask:
             "FPH_ANDROID_DOWNLOAD_URL",
             "https://github.com/stanionic/FPH-Connect/releases/download/v0.2.0-beta.1/fph-connect-android.apk",
         ),
+        DEFAULT_WINDOWS_DOWNLOAD_URL="https://github.com/stanionic/FPH-Connect/releases/download/v0.2.0-beta.1/fph-connect-windows.zip",
         WINDOWS_DOWNLOAD_URL=os.environ.get(
             "FPH_WINDOWS_DOWNLOAD_URL",
             "https://github.com/stanionic/FPH-Connect/releases/download/v0.2.0-beta.1/fph-connect-windows.zip",
@@ -176,7 +180,40 @@ def create_app() -> Flask:
     def register_page():
         return render_template("register.html")
 
-    @app.get("/download/android")
+    def authorize_app_download():
+        token, error = token_required()
+        if error:
+            return None, error
+        result, status = api_request("/api/v1/auth/server-access", token=token)
+        if status != 200:
+            return None, (jsonify(result), status)
+        return token, None
+
+    def download_release_asset(url: str, filename: str, content_type: str):
+        try:
+            upstream = urlopen(Request(url, headers={"Accept": content_type}), timeout=60)
+        except (HTTPError, URLError, TimeoutError, OSError):
+            logger.exception("Application release download failed")
+            return jsonify(detail="Le téléchargement de l'application est temporairement indisponible."), 502
+
+        def stream():
+            try:
+                while True:
+                    chunk = upstream.read(64 * 1024)
+                    if not chunk:
+                        break
+                    yield chunk
+            finally:
+                upstream.close()
+
+        response = Response(stream_with_context(stream()), mimetype=content_type)
+        response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+        content_length = upstream.headers.get("Content-Length")
+        if content_length:
+            response.headers["Content-Length"] = content_length
+        return response
+
+    @app.post("/download/android")
     def download_android():
         return redirect(app.config["ANDROID_DOWNLOAD_URL"], code=302)
 

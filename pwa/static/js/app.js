@@ -89,6 +89,42 @@
     const kivyWindowsDownload = document.querySelector("#kivyWindowsDownload");
     let kivyLaunchTimer = null;
 
+    async function downloadKivyApplication(button) {
+        if (!accessToken) {
+            showKivyLaunchHelp("Veuillez vous connecter pour télécharger l'application de service.");
+            return;
+        }
+        try {
+            const response = await fetch(button.dataset.downloadUrl, {
+                method: "POST",
+                headers: { Accept: "application/octet-stream", Authorization: `Bearer ${accessToken}` },
+                cache: "no-store",
+            });
+            if (!response.ok) {
+                let detail = "Le téléchargement a échoué.";
+                try {
+                    const payload = await response.json();
+                    if (typeof payload.detail === "string") detail = payload.detail;
+                } catch { /* réponse d'erreur sans JSON */ }
+                throw new Error(detail);
+            }
+            const objectUrl = URL.createObjectURL(await response.blob());
+            const link = document.createElement("a");
+            link.href = objectUrl;
+            link.download = button.dataset.downloadName;
+            document.body.append(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        } catch (error) {
+            showKivyLaunchHelp(error.message || "Le téléchargement a échoué.");
+        }
+    }
+
+    document.querySelectorAll(".app-download-button").forEach(button => {
+        button.addEventListener("click", () => downloadKivyApplication(button));
+    });
+
     function cancelKivyLaunchFallback() {
         window.clearTimeout(kivyLaunchTimer);
         kivyLaunchTimer = null;
@@ -113,12 +149,26 @@
     }
 
     if (kivyLaunchButton) {
-        kivyLaunchButton.addEventListener("click", () => {
+        kivyLaunchButton.addEventListener("click", async () => {
+            // Vérifier si l'utilisateur est connecté
+            if (!accessToken) {
+                showKivyLaunchHelp("Veuillez vous connecter pour accéder aux applications locales. Seuls les utilisateurs validés par le SuperAdmin peuvent télécharger les applications de service.");
+                return;
+            }
+
+            // Le serveur vérifie l'autorisation accordée par le SuperAdmin.
+            try {
+                await api("/api/server-access");
+            } catch (error) {
+                showKivyLaunchHelp(error.message || "Accès réservé au personnel validé par le SuperAdmin.");
+                return;
+            }
+
             const userAgent = navigator.userAgent || "";
             const isIOS = /iPad|iPhone|iPod/i.test(userAgent)
                 || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
             if (/Android/i.test(userAgent)) {
-                window.location.assign(kivyLaunchButton.dataset.androidDownloadUrl);
+                downloadKivyApplication(kivyAndroidDownload);
                 return;
             }
             if (isIOS) {
@@ -199,7 +249,13 @@
         } else {
             setAuthMessage("");
         }
-        
+
+        const kivyLaunchButton = document.querySelector("#kivyLaunch");
+        if (kivyLaunchButton) {
+            const permissions = Array.isArray(user.permissions) ? user.permissions : [];
+            kivyLaunchButton.hidden = user.role !== "superadmin" && !permissions.includes("server:access");
+        }
+
         if (user.role === "superadmin") {
             adminSection.hidden = false;
             adminChurchSection.hidden = false;
@@ -244,6 +300,13 @@
         document.querySelector("#organizationPrevious").disabled = true;
         document.querySelector("#organizationNext").disabled = true;
         document.querySelector("#adminChurchList").replaceChildren();
+
+        // Cacher le bouton Serveur quand déconnecté
+        const kivyLaunchButton = document.querySelector("#kivyLaunch");
+        if (kivyLaunchButton) {
+            kivyLaunchButton.hidden = true;
+        }
+
         document.querySelector("#adminChurchStatus").textContent = "";
         document.querySelector("#adminEventList").replaceChildren();
         document.querySelector("#adminEventStatus").textContent = "";

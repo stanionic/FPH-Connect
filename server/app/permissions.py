@@ -15,6 +15,8 @@ SHAREABLE_PERMISSIONS = [
      "description": "Classer les fichiers déposés dans la bibliothèque institutionnelle."},
     {"code": "print:use", "label": "Imprimer",
      "description": "Imprimer depuis le dossier connecté du serveur."},
+    {"code": "server:access", "label": "Accéder au serveur",
+     "description": "Autorisation validée par le SuperAdmin pour accéder au serveur FPH (personnel affecté uniquement)."},
 ]
 SHAREABLE_CODES = [item["code"] for item in SHAREABLE_PERMISSIONS]
 
@@ -31,7 +33,7 @@ CHURCH_ALL = ["church:read", "church:create", "church:update", "church:submit", 
               "church:publish", "church:archive", "user:manage", "audit:read"]
 
 ROLE_SEED = [
-    ("superadmin", "Superadministrateur national", 0, CHURCH_ALL + ADMIN_EXTRA + LAN_STAFF + FULL_INST),
+    ("superadmin", "Superadministrateur national", 0, CHURCH_ALL + ADMIN_EXTRA + LAN_STAFF + FULL_INST + ["server:access"]),
     ("national_admin", "Administrateur national", 10, CHURCH_ALL + ADMIN_EXTRA + LAN_STAFF + FULL_INST),
     ("dept_manager", "Responsable départemental", 20,
      ["church:read", "church:create", "church:update", "church:approve",
@@ -68,11 +70,22 @@ def effective_permissions(user) -> list[str]:
     for perm in list(user.role.permissions or []) + list(user.extra_permissions or []):
         if perm not in result:
             result.append(perm)
+    if user.role.code == "superadmin" and "server:access" not in result:
+        result.append("server:access")
     return result
 
 
 def has_permission(user, perm: str) -> bool:
     return user.is_active and perm in effective_permissions(user)
+
+
+def has_server_access(user) -> bool:
+    """Seul le personnel affecté à la FPH (rôle non public) validé par un SuperAdmin accède au serveur."""
+    if not user or not user.is_active or user.role is None:
+        return False
+    if user.role.code == "superadmin":
+        return True
+    return user.role.code != "public" and "server:access" in (user.extra_permissions or [])
 
 
 def in_scope(user, church) -> bool:
