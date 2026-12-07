@@ -15,12 +15,25 @@ from ..models import GalleryImage, User, new_id
 public = APIRouter(prefix="/api/v1/public/gallery", tags=["Gallery"])
 admin = APIRouter(prefix="/api/v1/admin/gallery", tags=["Admin gallery"])
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
-IMAGE_TYPES = {
-    ".jpg": ("image/jpeg", b"\xff\xd8\xff"),
-    ".jpeg": ("image/jpeg", b"\xff\xd8\xff"),
-    ".png": ("image/png", b"\x89PNG\r\n\x1a\n"),
-    ".webp": ("image/webp", b"RIFF"),
+MAX_VIDEO_BYTES = 50 * 1024 * 1024
+MEDIA_TYPES = {
+    ".jpg": ("image/jpeg", b"\xff\xd8\xff", MAX_IMAGE_BYTES),
+    ".jpeg": ("image/jpeg", b"\xff\xd8\xff", MAX_IMAGE_BYTES),
+    ".png": ("image/png", b"\x89PNG\r\n\x1a\n", MAX_IMAGE_BYTES),
+    ".webp": ("image/webp", b"RIFF", MAX_IMAGE_BYTES),
+    ".mp4": ("video/mp4", None, MAX_VIDEO_BYTES),
+    ".webm": ("video/webm", b"\x1a\x45\xdf\xa3", MAX_VIDEO_BYTES),
+    ".ogg": ("video/ogg", b"OggS", MAX_VIDEO_BYTES),
+    ".ogv": ("video/ogg", b"OggS", MAX_VIDEO_BYTES),
 }
+
+
+def _valid_media_header(mime: str, signature: bytes | None, header: bytes) -> bool:
+    if mime == "image/webp":
+        return header.startswith(b"RIFF") and header[8:12] == b"WEBP"
+    if mime == "video/mp4":
+        return len(header) >= 8 and header[4:8] == b"ftyp"
+    return bool(signature) and header.startswith(signature)
 
 
 class GalleryUpdate(BaseModel):
@@ -35,6 +48,7 @@ def _out(item: GalleryImage) -> dict:
         "title": item.title,
         "caption": item.caption,
         "mime": item.mime,
+        "media_type": "video" if item.mime.startswith("video/") else "image",
         "is_published": item.is_published,
         "is_deleted": item.is_deleted,
         "created_at": item.created_at.isoformat(),
@@ -86,10 +100,11 @@ async def upload_gallery_image(
     db: Session = Depends(get_db),
 ):
     suffix = Path(file.filename or "").suffix.lower()
-    image_type = IMAGE_TYPES.get(suffix)
-    if image_type is None:
-        raise HTTPException(422, "Formats acceptés : JPEG, PNG et WebP.")
-    mime, signature = image_type
+    media_type = MEDIA_TYPES.get(suffix)
+    if media_type is None:
+        raise HTTPException(422, "Formats acceptés : JPEG, PNG, WebP, MP4, WebM et Ogg.")
+    mime, signature, max_bytes = media_type
+    max_mb = max_bytes // (1024 * 1024)
     clean_title = title.strip()
     if len(clean_title) < 2:
         raise HTTPException(422, "Le titre doit contenir au moins deux caractères.")
@@ -102,16 +117,14 @@ async def upload_gallery_image(
         with destination.open("wb") as target:
             while chunk := await file.read(1024 * 1024):
                 size += len(chunk)
-                if size > MAX_IMAGE_BYTES:
-                    raise HTTPException(413, "Le visuel dépasse la limite de 10 Mo.")
-                if not header:
-                    header = chunk[:12]
+                if size > max_bytes:
+                    raise HTTPException(413, f"Le fichier dépasse la limite de {max_mb} Mo.")
+                if len(header) < 12:
+                    header += chunk[: 12 - len(header)]
                 target.write(chunk)
         if not size:
             raise HTTPException(422, "Le fichier est vide.")
-        if not header.startswith(signature) or (
-            mime == "image/webp" and header[8:12] != b"WEBP"
-        ):
+        if not _valid_media_header(mime, signature, header):
             raise HTTPException(422, "Le contenu du fichier ne correspond pas à son format.")
         item = GalleryImage(
             id=image_id,

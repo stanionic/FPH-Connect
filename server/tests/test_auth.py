@@ -66,3 +66,35 @@ def test_cannot_grant_higher_role(client, root):
         "email": "x@fph.org", "full_name": "X Y", "password": "Passw0rd-long-1",
         "role_code": "superadmin"})
     assert r.status_code == 403
+
+
+def test_server_access_requires_fph_role_and_superadmin_approval(client, root):
+    assert client.get("/api/v1/auth/server-access").status_code == 401
+    assert client.get("/api/v1/auth/server-access", headers=root).status_code == 200
+
+    # Self-registered public user is denied and cannot be granted server:access
+    reg = client.post("/api/v1/auth/register", json={
+        "email": "visitor@example.org", "full_name": "Visitor",
+        "password": "Passw0rd-long-1",
+    })
+    assert reg.status_code == 200
+    pub_id = reg.json()["id"]
+    pub_headers = login(client, "visitor@example.org", "Passw0rd-long-1")
+    assert client.get("/api/v1/auth/server-access", headers=pub_headers).status_code == 403
+    grant_pub = client.put(f"/api/v1/users/{pub_id}/permissions", headers=root,
+                           json={"permissions": ["server:access"]})
+    assert grant_pub.status_code == 422
+
+    # National admin cannot grant server:access (SuperAdmin only)
+    nat = make_user(client, root, "nat@fph.org", "national_admin")
+    nat_headers = login(client, "nat@fph.org", "Passw0rd-long-1")
+    assert client.get("/api/v1/auth/server-access", headers=nat_headers).status_code == 403
+    nat_grant = client.put(f"/api/v1/users/{nat['id']}/permissions", headers=nat_headers,
+                           json={"permissions": ["server:access"]})
+    assert nat_grant.status_code == 403
+
+    # SuperAdmin grants server:access to FPH staff -> allowed
+    ok = client.put(f"/api/v1/users/{nat['id']}/permissions", headers=root,
+                    json={"permissions": ["server:access"]})
+    assert ok.status_code == 200
+    assert client.get("/api/v1/auth/server-access", headers=nat_headers).status_code == 200
