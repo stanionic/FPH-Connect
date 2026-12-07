@@ -69,6 +69,10 @@ def test_pwa_pages_and_manifest():
     assert page.status_code == 200
     assert b"FPH Connect" in page.data
     assert b'id="organizationSection"' in page.data
+    assert b'COMIT\xc3\x89 EX\xc3\x89CUTIF' in page.data
+    assert b'FLEURIDOR Calixte' in page.data
+    assert b'CHERY Sadrac' in page.data
+    assert page.data.count(b'<tr>') >= 11
     for rendered_page in (page, offline, not_found):
         assert b"Une question ou un projet" in rendered_page.data
         assert b'href="https://wa.me/50948592888"' in rendered_page.data
@@ -83,7 +87,7 @@ def test_pwa_pages_and_manifest():
     assert worker.status_code == 200
     assert worker.headers["Service-Worker-Allowed"] == "/"
     assert worker.headers["Cache-Control"] == "no-cache"
-    assert b"fph-connect-shell-v18" in worker.data
+    assert b"fph-connect-shell-v21" in worker.data
     assert b'id="galleryHeading"' in page.data
     assert b'id="galleryList"' in page.data
     assert b'aria-roledescription="carrousel"' in page.data
@@ -92,6 +96,8 @@ def test_pwa_pages_and_manifest():
     assert b'id="galleryNext"' in page.data
     assert b'id="loggedOutActions"' in page.data
     assert b'id="showLoginButton"' in page.data
+    assert b'id="executiveAdministrationButton" class="button button-secondary"' in page.data
+    assert b'id="executiveTable" class="executive-table-wrap" tabindex="-1" hidden' in page.data
     assert b'Votre session reste ouverte dans cet onglet.' in page.data
     assert b'id="loginForm" class="login-form" hidden' in page.data
     assert b'id="churchSection" class="content-section" aria-labelledby="churchHeading" hidden' in page.data
@@ -108,7 +114,7 @@ def test_navigation_uses_labeled_icons_and_has_social_contact():
     assert b'aria-label="Documents"' in navigation
     assert b'<use href="#icon-documents"/>' in navigation
     assert b'aria-label="Impression"' in navigation
-    assert b'aria-label="Application Kivy"' in navigation
+    assert b'aria-label="Serveur"' in navigation
     assert b'<use href="#icon-server"/>' in navigation
     assert b'id="kivyLaunch"' in navigation
     assert navigation.index(b'aria-label="Impression"') < navigation.index(b'id="kivyLaunch"')
@@ -365,3 +371,97 @@ def test_gallery_routes_proxy_public_images_and_admin_uploads():
     assert captured["authorization"] == "Bearer admin-session"
     assert captured["content_type"].startswith("multipart/form-data; boundary=")
     assert b"Activit\xc3\xa9 FPH" in captured["body"]
+
+
+def test_gallery_video_range_and_autoplay_script():
+    client = create_app().test_client()
+    captured = {}
+
+    class PartialVideoResponse:
+        status = 206
+
+        def __init__(self):
+            self.headers = Message()
+            self.headers["Content-Type"] = "video/mp4"
+            self.headers["Content-Range"] = "bytes 0-3/10"
+            self.headers["Accept-Ranges"] = "bytes"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return b"ftyp"
+
+    def fake_urlopen(req, timeout):
+        captured["range"] = req.get_header("Range")
+        return PartialVideoResponse()
+
+    with patch("pwa.app.urlopen", side_effect=fake_urlopen):
+        res = client.get("/api/gallery/vid-1/image", headers={"Range": "bytes=0-3"})
+    script = client.get("/static/js/app.js")
+
+    assert captured["range"] == "bytes=0-3"
+    assert res.status_code == 206
+    assert res.headers["Content-Range"] == "bytes 0-3/10"
+    assert res.mimetype == "video/mp4"
+    assert b"configureAutoplayVideo" in script.data
+    assert b"video.muted = true" in script.data
+    assert b"video.playsInline = true" in script.data
+    assert b"gallery-card--video" in script.data
+
+def test_local_kivy_launch_endpoint_spawns_client_only_from_loopback():
+    app = create_app()
+    app.config["KIVY_API_URL"] = "http://127.0.0.1:8000"
+    client = app.test_client()
+
+    class FakeProc:
+        pid = 4242
+
+    def fake_urlopen(req, timeout):
+        return APIResponse({"allowed": True})
+
+    with patch("pwa.app.subprocess.Popen", return_value=FakeProc()) as popen, \
+            patch("pwa.app.urlopen", side_effect=fake_urlopen):
+        ok = client.post(
+            "/api/kivy/launch",
+            environ_base={"REMOTE_ADDR": "127.0.0.1"},
+            headers={"Host": "127.0.0.1:5000", "Authorization": "Bearer approved"},
+        )
+        forwarded = client.post(
+            "/api/kivy/launch",
+            environ_base={"REMOTE_ADDR": "127.0.0.1"},
+            headers={"Host": "127.0.0.1:5000", "X-Forwarded-For": "203.0.113.5",
+                     "Authorization": "Bearer approved"},
+        )
+        remote = client.post(
+            "/api/kivy/launch",
+            environ_base={"REMOTE_ADDR": "192.168.1.50"},
+            headers={"Host": "192.168.1.50:5000", "Authorization": "Bearer approved"},
+        )
+
+    assert ok.status_code == 200
+    assert ok.json == {"launched": True, "pid": 4242}
+    popen.assert_called_once()
+    assert popen.call_args.kwargs["env"]["FPH_API_URL"] == "http://127.0.0.1:8000"
+    assert forwarded.status_code == 404
+    assert remote.status_code == 404
+
+def test_pwa_install_popup_is_available_to_all_visitors():
+    page = create_app().test_client().get("/")
+    assert b'id="pwaInstallDialog"' in page.data
+    assert b'id="pwaInstallOpen"' not in page.data
+    assert b'pwa-install-trigger' in page.data
+    assert b'hidden' not in page.data.split(b'id="kivyLaunch"', 1)[1].split(b'>', 1)[0]
+    assert b'<h2 id="kivyLaunchTitle">Serveur</h2>' in page.data
+
+
+def test_server_access_and_kivy_launch_require_authorization():
+    client = create_app().test_client()
+    assert client.get("/api/server-access").status_code == 401
+    assert client.post("/api/kivy/launch").status_code == 401
+    with patch("pwa.app.urlopen", return_value=APIResponse({"detail": "Acc\u00e8s refus\u00e9."}, status=403)):
+        assert client.get("/api/server-access", headers={"Authorization": "Bearer pub"}).status_code == 403
+        assert client.post("/api/kivy/launch", headers={"Authorization": "Bearer pub"}).status_code == 403
