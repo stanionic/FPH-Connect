@@ -105,15 +105,15 @@
 <section id="tab-gallery" class="admin-panel" aria-labelledby="galleryAdminHeading" hidden>
     <div class="panel">
         <h2 id="galleryAdminHeading">Publier un visuel d'activité</h2>
-        <p class="form-note">Ajoutez des photos aux formats JPEG, PNG ou WebP (10 Mo maximum). Les visuels publiés apparaissent sur l'accueil.</p>
+        <p class="form-note">Ajoutez des photos JPEG, PNG ou WebP (10 Mo maximum) et des vidéos MP4, WebM ou Ogg (50 Mo maximum). Les visuels publiés apparaissent sur l'accueil.</p>
         <form id="galleryForm" class="admin-form" data-mode="create" autocomplete="off">
             <input type="hidden" name="id">
             <label for="galleryTitle">Titre</label>
             <input id="galleryTitle" name="title" required minlength="2" maxlength="250">
             <label for="galleryCaption">Légende</label>
             <textarea id="galleryCaption" name="caption" rows="3" maxlength="1000"></textarea>
-            <label for="galleryFile">Photo</label>
-            <input id="galleryFile" name="file" type="file" accept="image/jpeg,image/png,image/webp">
+            <label for="galleryFile">Photo ou vidéo</label>
+            <input id="galleryFile" name="file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/ogg">
             <label class="admin-check"><input id="galleryPublished" name="is_published" type="checkbox" checked> Publier sur l'accueil</label>
             <div class="admin-actions">
                 <button class="button" type="submit">Ajouter le visuel</button>

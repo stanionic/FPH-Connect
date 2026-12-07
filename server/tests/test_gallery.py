@@ -72,3 +72,40 @@ def test_gallery_rejects_mismatched_image_content(client, root):
     )
 
     assert response.status_code == 422
+
+
+def test_admin_can_upload_and_serve_gallery_video(client, root):
+    mp4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00\x00\x00\x00test-video"
+    upload = client.post(
+        "/api/v1/admin/gallery",
+        headers=root,
+        data={
+            "title": "Cantique FPH",
+            "caption": "Vidéo de la fédération",
+            "is_published": "true",
+        },
+        files={"file": ("cantique.mp4", mp4)},
+    )
+    assert upload.status_code == 201, upload.text
+    item = upload.json()
+    assert item["mime"] == "video/mp4"
+    assert item["media_type"] == "video"
+
+    served = client.get(item["image_url"])
+    assert served.status_code == 200
+    assert served.headers["content-type"].startswith("video/mp4")
+    assert served.content == mp4
+
+
+def test_gallery_rejects_mismatched_video_content(client, root):
+    response = client.post(
+        "/api/v1/admin/gallery",
+        headers=root,
+        data={
+            "title": "Vidéo invalide",
+            "is_published": "true",
+        },
+        files={"file": ("activity.mp4", b"not a video")},
+    )
+
+    assert response.status_code == 422

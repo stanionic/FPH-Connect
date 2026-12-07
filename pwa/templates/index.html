@@ -7,6 +7,38 @@
     <p>Retrouvez les églises affiliées et les événements publiés par la FPH.</p>
 </section>
 
+<section class="content-section executive-section" aria-labelledby="executiveHeading">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Direction nationale</p>
+            <h2 id="executiveHeading">COMITÉ EXÉCUTIF</h2>
+        </div>
+    </div>
+    <div id="executiveTable" class="executive-table-wrap" tabindex="-1" hidden>
+        <table class="executive-table">
+            <thead>
+                <tr>
+                    <th scope="col">N°</th>
+                    <th scope="col">Noms Prénoms</th>
+                    <th scope="col">Fonctions</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr><td>1</td><td>FLEURIDOR Calixte</td><td>Président</td></tr>
+                <tr><td>2</td><td>PHILIPPE Pierre Roland</td><td>Vice-Président</td></tr>
+                <tr><td>3</td><td>JOSEPH Jonathan</td><td>Vice-Président</td></tr>
+                <tr><td>4</td><td>ROSAMOUR Gelin</td><td>Vice-Président</td></tr>
+                <tr><td>5</td><td>SURIN Ketly Adam</td><td>Trésorière</td></tr>
+                <tr><td>6</td><td>DOCTEUR Jean Ricot</td><td>Secrétaire Exécutif</td></tr>
+                <tr><td>7</td><td>CHARLES Joseph Daniel</td><td>Secrétaire Exécutif Adjoint</td></tr>
+                <tr><td>8</td><td>JULIEN Pierre Rigaud</td><td>Conseiller</td></tr>
+                <tr><td>9</td><td>DESRONVIL Doucet</td><td>Conseiller</td></tr>
+                <tr><td>10</td><td>CHERY Sadrac</td><td>Conseiller</td></tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
 <section class="content-section gallery-section" aria-labelledby="galleryHeading">
     <div class="section-heading">
         <div>
@@ -44,6 +76,9 @@
         <div class="button-group">
             <button id="showLoginButton" class="button" type="button" aria-controls="loginForm" aria-expanded="false">Se connecter</button>
             <a href="/register" class="button button-secondary">S'inscrire</a>
+            <button id="executiveAdministrationButton" class="button button-secondary" type="button" aria-controls="executiveTable" aria-expanded="false">Administration</button>
+            <button class="button button-secondary pwa-install-trigger" type="button" aria-haspopup="dialog" aria-controls="pwaInstallDialog"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>Télécharger la PWA</button>
+            <button id="showDownloadsButton" class="button button-secondary" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#icon-server"/></svg>Applications locales</button>
         </div>
     </div>
 
@@ -224,5 +259,71 @@
 
     <p id="eventStatus" class="list-status" role="status" aria-live="polite"></p>
     <div id="eventList" class="card-grid"></div>
+</section>
+
+<section id="downloadsSection" class="content-section" aria-labelledby="downloadsHeading" hidden>
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Services locaux</p>
+            <h2 id="downloadsHeading">Applications FPH Connect</h2>
+        </div>
+    </div>
+
+    <div class="downloads-grid">
+        <div class="download-card">
+            <div class="download-card-header">
+                <svg class="icon download-icon" aria-hidden="true"><use href="#icon-windows"/></svg>
+                <h3>Windows</h3>
+            </div>
+            <p>Application de bureau pour Windows 10/11</p>
+            <div class="download-card-actions">
+                <button type="button" class="button button-primary app-download-button" data-download-url="/download/windows" data-download-name="fph-connect-windows.zip">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
+                    Télécharger (.zip)
+                </button>
+            </div>
+        </div>
+
+        <div class="download-card">
+            <div class="download-card-header">
+                <svg class="icon download-icon" aria-hidden="true"><use href="#icon-android"/></svg>
+                <h3>Android</h3>
+            </div>
+            <p>Application mobile pour Android 8.0+</p>
+            <div class="download-card-actions">
+                <button type="button" class="button button-primary app-download-button" data-download-url="/download/android" data-download-name="fph-connect-android.apk">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
+                    Télécharger (.apk)
+                </button>
+            </div>
+        </div>
+
+        <div class="download-card">
+            <div class="download-card-header">
+                <svg class="icon download-icon" aria-hidden="true"><use href="#icon-code"/></svg>
+                <h3>Kivy Client</h3>
+            </div>
+            <p>Client Python Kivy pour services locaux</p>
+            <div class="download-card-actions">
+                <button id="launchKivyButton" class="button button-primary" type="button">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg>
+                    Lancer localement
+                </button>
+                <button id="downloadKivyButton" class="button button-secondary" type="button">
+                    <svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg>
+                    Télécharger le code
+                </button>
+            </div>
+            <p id="kivyStatus" class="notice" role="status" aria-live="polite"></p>
+        </div>
+    </div>
+
+    <div class="notice info">
+        <svg class="icon" aria-hidden="true"><use href="#icon-info"/></svg>
+        <div>
+            <p><strong>Accès restreint :</strong> Ces applications sont réservées aux utilisateurs validés par le SuperAdmin.</p>
+            <p>Elles permettent d'accéder aux fonctionnalités avancées : gestion des églises, partage de documents, impression réseau, et synchronisation hors ligne.</p>
+        </div>
+    </div>
 </section>
 {% endblock %}

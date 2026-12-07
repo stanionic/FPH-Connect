@@ -11,7 +11,7 @@ from .documents import files as document_files
 from .models import GalleryImage, Role, User, new_id
 from .permissions import ROLE_SEED
 from .routers import (agent, audit_api, auth, churches, devices, documents, events, gallery, integrations,
-                      leaders, meol, messages, organizations, print_folder, printing, public, users)
+                      leaders, meol, messages, organizations, print_folder, printing, public, register, users)
 from .security import hash_password
 
 
@@ -77,7 +77,7 @@ def create_app(create_tables: bool = False) -> FastAPI:
     def health():
         return {"status": "ok"}
 
-    for r in (auth.router, users.router, churches.router, public.router, audit_api.router,
+    for r in (auth.router, register.router, users.router, churches.router, public.router, audit_api.router,
               integrations.router, devices.router, devices.network, messages.router, documents.router,
               leaders.router, organizations.router, events.router, events.reg_router, events.inbound,
               printing.router, printing.admin, agent.router, meol.router, meol.PUBLIC,

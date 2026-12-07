@@ -15,6 +15,19 @@
     }
 
     accessToken = readStoredToken();
+    const executiveAdministrationButton = document.querySelector("#executiveAdministrationButton");
+    const executiveTable = document.querySelector("#executiveTable");
+    if (executiveAdministrationButton && executiveTable) {
+        executiveAdministrationButton.addEventListener("click", () => {
+            const willDisplay = executiveTable.hidden;
+            executiveTable.hidden = !willDisplay;
+            executiveAdministrationButton.setAttribute("aria-expanded", String(willDisplay));
+            if (willDisplay) {
+                executiveTable.scrollIntoView({ behavior: "smooth", block: "start" });
+                executiveTable.focus({ preventScroll: true });
+            }
+        });
+    }
     const PUBLIC_CACHE_DB = "fph-connect-pwa";
     const PUBLIC_CACHE_STORE = "public-data";
     const ORG_TYPE_LABELS = {
@@ -84,14 +97,67 @@
     const kivyLaunchDialog = document.querySelector("#kivyLaunchDialog");
     const kivyLaunchClose = document.querySelector("#kivyLaunchClose");
     const kivyLaunchMessage = document.querySelector("#kivyLaunchMessage");
+    const kivyLaunchActions = document.querySelector("#kivyLaunchActions");
     const kivyIOSNotice = document.querySelector("#kivyIOSNotice");
     const kivyAndroidDownload = document.querySelector("#kivyAndroidDownload");
     const kivyWindowsDownload = document.querySelector("#kivyWindowsDownload");
+    const pwaInstallDialog = document.querySelector("#pwaInstallDialog");
+    const pwaInstallMessage = document.querySelector("#pwaInstallMessage");
+    const pwaInstallConfirm = document.querySelector("#pwaInstallConfirm");
+    const pwaInstallClose = document.querySelector("#pwaInstallClose");
+    let deferredPwaPrompt = null;
     let kivyLaunchTimer = null;
+
+    function openDialog(dialog) {
+        if (!dialog || dialog.open) return;
+        if (typeof dialog.showModal === "function") dialog.showModal();
+        else dialog.setAttribute("open", "");
+    }
+
+    function closeDialog(dialog) {
+        if (!dialog) return;
+        if (typeof dialog.close === "function") dialog.close();
+        else dialog.removeAttribute("open");
+    }
+
+    function openPwaInstallPopup() {
+        if (!pwaInstallDialog) return;
+        if (pwaInstallConfirm) pwaInstallConfirm.hidden = !deferredPwaPrompt;
+        openDialog(pwaInstallDialog);
+    }
+
+    document.querySelectorAll(".pwa-install-trigger").forEach(button => {
+        button.addEventListener("click", openPwaInstallPopup);
+    });
+    if (pwaInstallClose) pwaInstallClose.addEventListener("click", () => closeDialog(pwaInstallDialog));
+    if (pwaInstallConfirm) {
+        pwaInstallConfirm.addEventListener("click", async () => {
+            if (!deferredPwaPrompt) return;
+            deferredPwaPrompt.prompt();
+            const choice = await deferredPwaPrompt.userChoice.catch(() => null);
+            deferredPwaPrompt = null;
+            pwaInstallConfirm.hidden = true;
+            if (pwaInstallMessage && choice && choice.outcome === "accepted") {
+                pwaInstallMessage.textContent = "Installation de la PWA lancée sur votre appareil.";
+            }
+        });
+    }
+    window.addEventListener("beforeinstallprompt", event => {
+        event.preventDefault();
+        deferredPwaPrompt = event;
+        if (pwaInstallConfirm) pwaInstallConfirm.hidden = false;
+        try {
+            const isStandalone = window.matchMedia("(display-mode: standalone)").matches;
+            if (!isStandalone && !sessionStorage.getItem("fph_pwa_prompt_seen")) {
+                sessionStorage.setItem("fph_pwa_prompt_seen", "1");
+                openPwaInstallPopup();
+            }
+        } catch { /* stockage indisponible */ }
+    });
 
     async function downloadKivyApplication(button) {
         if (!accessToken) {
-            showKivyLaunchHelp("Veuillez vous connecter pour télécharger l'application de service.");
+            showKivyLaunchHelp("Accès refusé : connectez-vous avec un compte autorisé par un SuperAdmin.", { accessDenied: true });
             return;
         }
         try {
@@ -117,7 +183,7 @@
             link.remove();
             window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
         } catch (error) {
-            showKivyLaunchHelp(error.message || "Le téléchargement a échoué.");
+            showKivyLaunchHelp(error.message || "Le téléchargement a échoué.", { accessDenied: true });
         }
     }
 
@@ -130,63 +196,104 @@
         kivyLaunchTimer = null;
     }
 
-    function showKivyLaunchHelp(message, isIOS = false) {
+    function showKivyLaunchHelp(message, options = {}) {
+        const { isIOS = false, accessDenied = false } = typeof options === "boolean" ? { isIOS: options } : options;
         if (!kivyLaunchDialog) return;
         if (kivyLaunchMessage) kivyLaunchMessage.textContent = message;
-        if (kivyIOSNotice) kivyIOSNotice.hidden = !isIOS;
-        if (kivyAndroidDownload) kivyAndroidDownload.hidden = isIOS;
-        if (kivyWindowsDownload) kivyWindowsDownload.hidden = isIOS;
-        if (!kivyLaunchDialog.open) {
-            if (typeof kivyLaunchDialog.showModal === "function") kivyLaunchDialog.showModal();
-            else kivyLaunchDialog.setAttribute("open", "");
-        }
+        if (kivyLaunchActions) kivyLaunchActions.hidden = accessDenied || isIOS;
+        if (kivyIOSNotice) kivyIOSNotice.hidden = accessDenied || !isIOS;
+        if (kivyAndroidDownload) kivyAndroidDownload.hidden = accessDenied || isIOS;
+        if (kivyWindowsDownload) kivyWindowsDownload.hidden = accessDenied || isIOS;
+        openDialog(kivyLaunchDialog);
     }
 
     function closeKivyLaunchHelp() {
-        if (!kivyLaunchDialog) return;
-        if (typeof kivyLaunchDialog.close === "function") kivyLaunchDialog.close();
-        else kivyLaunchDialog.removeAttribute("open");
+        closeDialog(kivyLaunchDialog);
+    }
+
+    async function verifyServerAccess(token) {
+        try {
+            const response = await fetch("/api/server-access", {
+                headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+                cache: "no-store",
+            });
+            const data = await response.json().catch(() => null);
+            return { ok: response.ok, detail: data?.detail || "Accès réservé au personnel affecté à la FPH et validé par un SuperAdmin." };
+        } catch {
+            return { ok: false, detail: "Impossible de vérifier votre autorisation d'accès au serveur." };
+        }
     }
 
     if (kivyLaunchButton) {
         kivyLaunchButton.addEventListener("click", async () => {
-            // Vérifier si l'utilisateur est connecté
-            if (!accessToken) {
-                showKivyLaunchHelp("Veuillez vous connecter pour accéder aux applications locales. Seuls les utilisateurs validés par le SuperAdmin peuvent télécharger les applications de service.");
+            const token = readStoredToken() || accessToken;
+            if (!token) {
+                showKivyLaunchHelp(
+                    "Accès refusé : seul le personnel affecté à la FPH et validé par un SuperAdmin peut accéder à ce serveur.",
+                    { accessDenied: true }
+                );
                 return;
             }
-
-            // Le serveur vérifie l'autorisation accordée par le SuperAdmin.
-            try {
-                await api("/api/server-access");
-            } catch (error) {
-                showKivyLaunchHelp(error.message || "Accès réservé au personnel validé par le SuperAdmin.");
-                return;
-            }
-
             const userAgent = navigator.userAgent || "";
             const isIOS = /iPad|iPhone|iPod/i.test(userAgent)
                 || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
             if (/Android/i.test(userAgent)) {
+                const check = await verifyServerAccess(token);
+                if (!check.ok) {
+                    showKivyLaunchHelp(check.detail, { accessDenied: true });
+                    return;
+                }
                 downloadKivyApplication(kivyAndroidDownload);
                 return;
             }
             if (isIOS) {
+                const check = await verifyServerAccess(token);
+                if (!check.ok) {
+                    showKivyLaunchHelp(check.detail, { accessDenied: true });
+                    return;
+                }
                 showKivyLaunchHelp(
                     "L'installation native iPhone/iPad est reportée. Utilisez la PWA depuis l'écran d'accueil.",
-                    true
+                    { isIOS: true }
                 );
                 return;
+            }
+            cancelKivyLaunchFallback();
+            try {
+                const localLaunch = await fetch("/api/kivy/launch", {
+                    method: "POST",
+                    headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+                    cache: "no-store",
+                });
+                const payload = await localLaunch.json().catch(() => null);
+                if (localLaunch.status === 401 || localLaunch.status === 403) {
+                    showKivyLaunchHelp(
+                        payload?.detail || "Accès refusé : seul le personnel affecté à la FPH et validé par un SuperAdmin peut accéder à ce serveur.",
+                        { accessDenied: true }
+                    );
+                    return;
+                }
+                if (localLaunch.ok && payload && payload.launched) return;
+                const check = await verifyServerAccess(token);
+                if (!check.ok) {
+                    showKivyLaunchHelp(check.detail, { accessDenied: true });
+                    return;
+                }
+            } catch {
+                const check = await verifyServerAccess(token);
+                if (!check.ok) {
+                    showKivyLaunchHelp(check.detail, { accessDenied: true });
+                    return;
+                }
             }
             const launchUrl = new URL("fph-connect://launch");
             if (kivyLaunchButton.dataset.kivyApiUrl) {
                 launchUrl.searchParams.set("api", kivyLaunchButton.dataset.kivyApiUrl);
             }
-            cancelKivyLaunchFallback();
             try {
                 window.location.href = launchUrl.toString();
             } catch {
-                showKivyLaunchHelp("Le navigateur n'a pas pu ouvrir FPH Connect. Téléchargez l'application pour Windows ou Android.");
+                showKivyLaunchHelp("Le navigateur n'a pas pu ouvrir le serveur. Téléchargez l'application pour Windows ou Android.");
                 return;
             }
             kivyLaunchTimer = window.setTimeout(() => {
@@ -250,12 +357,6 @@
             setAuthMessage("");
         }
 
-        const kivyLaunchButton = document.querySelector("#kivyLaunch");
-        if (kivyLaunchButton) {
-            const permissions = Array.isArray(user.permissions) ? user.permissions : [];
-            kivyLaunchButton.hidden = user.role !== "superadmin" && !permissions.includes("server:access");
-        }
-
         if (user.role === "superadmin") {
             adminSection.hidden = false;
             adminChurchSection.hidden = false;
@@ -287,6 +388,7 @@
         changePasswordForm.reset();
         document.querySelector("#accountHeading").textContent = "Connexion";
         document.querySelector("#password").value = "";
+
         adminSection.hidden = true;
         adminChurchSection.hidden = true;
         adminEventSection.hidden = true;
@@ -300,13 +402,6 @@
         document.querySelector("#organizationPrevious").disabled = true;
         document.querySelector("#organizationNext").disabled = true;
         document.querySelector("#adminChurchList").replaceChildren();
-
-        // Cacher le bouton Serveur quand déconnecté
-        const kivyLaunchButton = document.querySelector("#kivyLaunch");
-        if (kivyLaunchButton) {
-            kivyLaunchButton.hidden = true;
-        }
-
         document.querySelector("#adminChurchStatus").textContent = "";
         document.querySelector("#adminEventList").replaceChildren();
         document.querySelector("#adminEventStatus").textContent = "";
@@ -364,6 +459,46 @@
     let galleryHoverPaused = false;
     let galleryFocusPaused = false;
 
+    function isGalleryVideo(item) {
+        return (typeof item?.mime === "string" && item.mime.startsWith("video/"))
+            || item?.media_type === "video";
+    }
+
+    function configureAutoplayVideo(video, { loop = false } = {}) {
+        video.muted = true;
+        video.defaultMuted = true;
+        video.playsInline = true;
+        video.setAttribute("muted", "");
+        video.setAttribute("playsinline", "");
+        video.controls = true;
+        video.autoplay = !galleryPrefersReducedMotion;
+        video.loop = loop;
+    }
+
+    function playVideoSafely(video) {
+        if (!video) return;
+        video.muted = true;
+        const promise = video.play();
+        if (promise && typeof promise.catch === "function") {
+            promise.catch(() => {});
+        }
+    }
+
+    function syncGalleryMediaPlayback() {
+        const slides = [...document.querySelectorAll("#galleryList .gallery-card")];
+        slides.forEach((slide, slideIndex) => {
+            const video = slide.querySelector("video");
+            if (!video) return;
+            const isActive = slideIndex === gallerySlideIndex;
+            if (!isActive || !galleryAutoplayEnabled || document.hidden) {
+                video.pause();
+                if (!isActive) video.currentTime = 0;
+                return;
+            }
+            playVideoSafely(video);
+        });
+    }
+
     function updateGalleryAutoplayButton() {
         const button = document.querySelector("#galleryToggleAutoplay");
         if (!button) return;
@@ -380,6 +515,8 @@
         const slides = document.querySelectorAll("#galleryList .gallery-card");
         if (!galleryAutoplayEnabled || galleryHoverPaused || galleryFocusPaused ||
             document.hidden || slides.length < 2) return;
+        const activeVideo = slides[gallerySlideIndex]?.querySelector("video");
+        if (activeVideo && !activeVideo.error && !activeVideo.ended) return;
         galleryAutoplayTimer = window.setTimeout(() => {
             showGallerySlide(gallerySlideIndex + 1);
             scheduleGalleryAutoplay();
@@ -395,6 +532,7 @@
         });
         document.querySelector("#gallerySlideStatus").textContent =
             `${gallerySlideIndex + 1} / ${slides.length}`;
+        syncGalleryMediaPlayback();
     }
 
     function renderGallery(images) {
@@ -408,11 +546,31 @@
             figure.setAttribute("aria-roledescription", "diapositive");
             figure.setAttribute("aria-label", `Visuel ${index + 1} sur ${images.length}`);
             figure.hidden = index !== 0;
-            const photo = document.createElement("img");
-            photo.src = image.image_url;
-            photo.alt = image.title;
-            photo.loading = index === 0 ? "eager" : "lazy";
-            photo.decoding = "async";
+            let media;
+            if (isGalleryVideo(image)) {
+                figure.classList.add("gallery-card--video");
+                media = document.createElement("video");
+                media.src = image.image_url;
+                media.preload = index === 0 ? "auto" : "metadata";
+                media.setAttribute("aria-label", image.title);
+                configureAutoplayVideo(media, { loop: images.length === 1 });
+                media.addEventListener("ended", () => {
+                    if (!galleryAutoplayEnabled || galleryHoverPaused || galleryFocusPaused ||
+                        document.hidden || images.length < 2) return;
+                    showGallerySlide(gallerySlideIndex + 1);
+                    scheduleGalleryAutoplay();
+                });
+                media.addEventListener("error", () => {
+                    const slides = document.querySelectorAll("#galleryList .gallery-card");
+                    if (slides[gallerySlideIndex] === figure) scheduleGalleryAutoplay();
+                });
+            } else {
+                media = document.createElement("img");
+                media.src = image.image_url;
+                media.alt = image.title;
+                media.loading = index === 0 ? "eager" : "lazy";
+                media.decoding = "async";
+            }
             const caption = document.createElement("figcaption");
             const title = document.createElement("h3");
             title.textContent = image.title;
@@ -422,7 +580,7 @@
                 description.textContent = image.caption;
                 caption.append(description);
             }
-            figure.append(photo, caption);
+            figure.append(media, caption);
             list.append(figure);
         });
         gallerySlideIndex = 0;
@@ -707,6 +865,7 @@
     document.querySelector("#galleryToggleAutoplay")?.addEventListener("click", () => {
         galleryAutoplayEnabled = !galleryAutoplayEnabled;
         updateGalleryAutoplayButton();
+        syncGalleryMediaPlayback();
         scheduleGalleryAutoplay();
     });
     const galleryCarousel = document.querySelector(".gallery-carousel");
@@ -730,7 +889,20 @@
             }
         });
     }
-    document.addEventListener("visibilitychange", scheduleGalleryAutoplay);
+    document.addEventListener("visibilitychange", () => {
+        syncGalleryMediaPlayback();
+        scheduleGalleryAutoplay();
+        document.querySelectorAll("video[autoplay], video[data-autoplay]").forEach(video => {
+            if (video.closest("#galleryList")) return;
+            if (document.hidden) video.pause();
+            else if (!galleryPrefersReducedMotion) playVideoSafely(video);
+        });
+    });
+    document.querySelectorAll("video[autoplay], video[data-autoplay]").forEach(video => {
+        if (video.closest("#galleryList")) return;
+        configureAutoplayVideo(video, { loop: video.hasAttribute("loop") });
+        if (!galleryPrefersReducedMotion && !document.hidden) playVideoSafely(video);
+    });
 
     function updateConnection() {
         const online = navigator.onLine;
