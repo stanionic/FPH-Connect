@@ -175,6 +175,14 @@
         return "partage non autorisé";
     }
 
+    function serverAccessLabel(user) {
+        if (!user.is_active || user.role === "public") return "non autorisé";
+        if (user.role === "superadmin") return "SuperAdmin";
+        return (user.extra_permissions || []).includes("server:access")
+            ? "autorisé par SuperAdmin"
+            : "non autorisé";
+    }
+
     function renderUsers() {
         const box = $("#userList");
         box.replaceChildren();
@@ -190,6 +198,7 @@
                 ["Département", user.department || "—"],
                 ["Actif", user.is_active ? "oui" : "non"],
                 ["Partage de fichiers", permissionLabel(user)],
+                ["Accès serveur", serverAccessLabel(user)],
             ], userActions(user)));
         }
     }

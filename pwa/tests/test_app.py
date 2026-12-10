@@ -104,6 +104,9 @@ def test_pwa_pages_and_manifest():
     assert b'<h2 id="churchHeading">MEOLs affili\xc3\xa9es</h2>' in page.data
     assert b'data-tab="gallery"' in admin.data
     assert b'id="galleryForm"' in admin.data
+    assert b"photos JPEG, PNG ou WebP (10 Mo maximum)" in admin.data
+    assert b"vid\xc3\xa9os MP4, WebM ou Ogg (50 Mo maximum)" in admin.data
+    assert b"video/mp4,video/webm,video/ogg" in admin.data
 
 
 def test_navigation_uses_labeled_icons_and_has_social_contact():

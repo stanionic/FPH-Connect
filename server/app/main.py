@@ -11,7 +11,7 @@ from .documents import files as document_files
 from .models import GalleryImage, Role, User, new_id
 from .permissions import ROLE_SEED
 from .routers import (agent, audit_api, auth, churches, devices, documents, events, gallery, integrations,
-                      leaders, meol, messages, organizations, print_folder, printing, public, users)
+                      leaders, meol, messages, organizations, print_folder, printing, public, register, users)
 from .security import hash_password
 
 
@@ -21,13 +21,21 @@ def seed(db) -> None:
             db.add(Role(code=code, label=label, level=level, permissions=perms))
     db.flush()
     ident = settings.bootstrap_username or settings.bootstrap_email
-    if ident and settings.bootstrap_password and db.scalar(select(User.id).limit(1)) is None:
+    if ident and settings.bootstrap_password:
         role = db.scalar(select(Role).where(Role.code == "superadmin"))
-        username = settings.bootstrap_username.lower() or None
+        username = settings.bootstrap_username.lower() if settings.bootstrap_username else None
         email = (settings.bootstrap_email or f"{username}@fph.local").lower()
-        db.add(User(email=email, username=username, full_name="Superadministrateur",
-                    password_hash=hash_password(settings.bootstrap_password), role_id=role.id,
-                    must_change_password=settings.bootstrap_force_change))
+        existing = db.scalar(select(User).where(
+            (User.username == username) | (User.email == email)
+        ))
+        if existing is None:
+            db.add(User(email=email, username=username, full_name="Superadministrateur",
+                        password_hash=hash_password(settings.bootstrap_password), role_id=role.id,
+                        must_change_password=settings.bootstrap_force_change))
+        elif settings.bootstrap_force_update:
+            existing.password_hash = hash_password(settings.bootstrap_password)
+            existing.must_change_password = settings.bootstrap_force_change
+            existing.is_active = True
     seed_gallery(db)
     db.commit()
 
@@ -77,7 +85,7 @@ def create_app(create_tables: bool = False) -> FastAPI:
     def health():
         return {"status": "ok"}
 
-    for r in (auth.router, users.router, churches.router, public.router, audit_api.router,
+    for r in (auth.router, register.router, users.router, churches.router, public.router, audit_api.router,
               integrations.router, devices.router, devices.network, messages.router, documents.router,
               leaders.router, organizations.router, events.router, events.reg_router, events.inbound,
               printing.router, printing.admin, agent.router, meol.router, meol.PUBLIC,

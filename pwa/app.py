@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 def create_app() -> Flask:
     app = Flask(__name__, static_folder=str(BASE_DIR / "static"),
                 template_folder=str(BASE_DIR / "templates"))
-    max_upload_mb = int(os.environ.get("FPH_MAX_UPLOAD_MB", "20"))
+    max_upload_mb = int(os.environ.get("FPH_MAX_UPLOAD_MB", "50"))
     app.config.update(
         API_URL=os.environ.get("FPH_API_URL", "http://127.0.0.1:8000").rstrip("/"),
         # URL joignable par le client de bureau, distincte de l'URL interne du conteneur PWA si besoin.
@@ -89,28 +89,37 @@ def create_app() -> Flask:
             logger.exception("FPH API request failed")
             return {"detail": "Le serveur FPH est temporairement indisponible."}, 502
 
-    def api_request_bytes(path: str, token: str | None = None, query: dict | None = None):
-        """Comme `api_request`, mais renvoie le corps binaire (documents à imprimer)."""
+    def api_request_media(path: str, token: str | None = None, query: dict | None = None,
+                          range_header: str | None = None):
+        """Comme `api_request`, mais renvoie le corps binaire et les en-têtes utiles aux médias."""
         url = f"{app.config['API_URL']}{path}"
         if query:
             url = f"{url}?{urlencode(query)}"
         headers = {"Accept": "*/*"}
         if token:
             headers["Authorization"] = f"Bearer {token}"
+        if range_header:
+            headers["Range"] = range_header
         api_request = Request(url, headers=headers, method="GET")
         try:
             with urlopen(api_request, timeout=30) as response:
-                return response.read(), response.status, response.headers.get_content_type()
+                return response.read(), response.status, response.headers
         except HTTPError as error:
             payload = error.read()
             try:
                 result = json.loads(payload) if payload else {"detail": "La requête a échoué."}
             except json.JSONDecodeError:
                 result = {"detail": "La requête a échoué."}
-            return result, error.code, "application/json"
+            return result, error.code, None
         except (URLError, TimeoutError, OSError):
             logger.exception("FPH API binary request failed")
-            return {"detail": "Le serveur FPH est temporairement indisponible."}, 502, "application/json"
+            return {"detail": "Le serveur FPH est temporairement indisponible."}, 502, None
+
+    def api_request_bytes(path: str, token: str | None = None, query: dict | None = None):
+        """Comme `api_request`, mais renvoie le corps binaire (documents à imprimer)."""
+        payload, status, headers = api_request_media(path, token=token, query=query)
+        content_type = headers.get_content_type() if headers is not None else "application/json"
+        return payload, status, content_type
 
     def api_download(path: str, token: str):
         """Télécharge un fichier de la bibliothèque en conservant ses en-têtes."""
@@ -215,11 +224,64 @@ def create_app() -> Flask:
 
     @app.post("/download/android")
     def download_android():
-        return redirect(app.config["ANDROID_DOWNLOAD_URL"], code=302)
+        _, error = authorize_app_download()
+        if error:
+            return error
+        return download_release_asset(
+            app.config["ANDROID_DOWNLOAD_URL"],
+            "fph-connect-android.apk",
+            "application/vnd.android.package-archive",
+        )
 
-    @app.get("/download/windows")
+    @app.post("/download/windows")
     def download_windows():
-        return redirect(app.config["WINDOWS_DOWNLOAD_URL"], code=302)
+        _, error = authorize_app_download()
+        if error:
+            return error
+        local_zip = BASE_DIR.parent / "FPHConnect-windows-beta.zip"
+        if (
+            not os.environ.get("FPH_WINDOWS_DOWNLOAD_URL")
+            and app.config["WINDOWS_DOWNLOAD_URL"] == app.config["DEFAULT_WINDOWS_DOWNLOAD_URL"]
+            and local_zip.is_file()
+        ):
+            return send_file(local_zip, as_attachment=True, download_name=local_zip.name)
+        return download_release_asset(
+            app.config["WINDOWS_DOWNLOAD_URL"], "fph-connect-windows.zip", "application/zip"
+        )
+
+    @app.get("/api/server-access")
+    def server_access():
+        token, error = token_required()
+        if error:
+            return error
+        return proxy_json("/api/v1/auth/server-access", token=token)
+
+    @app.post("/api/kivy/launch")
+    def launch_local_kivy():
+        token, error = token_required()
+        if error:
+            return error
+        result, status = api_request("/api/v1/auth/server-access", token=token)
+        if status != 200:
+            return jsonify(result), status
+
+        host = (request.host or "").split(":", 1)[0].strip("[]").lower()
+        is_local = (
+            request.remote_addr in ("127.0.0.1", "::1")
+            and host in ("127.0.0.1", "localhost")
+            and not request.headers.get("X-Forwarded-For")
+            and not request.headers.get("Forwarded")
+        )
+        client_main = BASE_DIR.parent / "client" / "main.py"
+        if not is_local or not client_main.is_file():
+            return jsonify(launched=False, detail="Client local indisponible."), 404
+        env = os.environ.copy()
+        env["FPH_API_URL"] = app.config["KIVY_API_URL"]
+        kwargs = {"cwd": str(client_main.parent), "env": env}
+        if os.name == "nt":
+            kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        proc = subprocess.Popen([sys.executable, str(client_main)], **kwargs)
+        return jsonify(launched=True, pid=proc.pid), 200
 
     @app.get("/offline")
     def offline():
@@ -360,12 +422,19 @@ def create_app() -> Flask:
 
     @app.get("/api/gallery/<image_id>/image")
     def public_gallery_image(image_id: str):
-        payload, status, content_type = api_request_bytes(
-            f"/api/v1/public/gallery/{quote(image_id, safe='')}/image")
-        if status != 200:
+        payload, status, headers = api_request_media(
+            f"/api/v1/public/gallery/{quote(image_id, safe='')}/image",
+            range_header=request.headers.get("Range"),
+        )
+        if status not in (200, 206):
             return jsonify(payload), status
-        response = make_response(payload)
-        response.headers["Content-Type"] = content_type
+        response = make_response(payload, status)
+        response.headers["Content-Type"] = headers.get_content_type() if headers is not None else "application/octet-stream"
+        if headers is not None:
+            for header_name in ("Content-Range", "Accept-Ranges", "Content-Length"):
+                value = headers.get(header_name)
+                if value:
+                    response.headers[header_name] = value
         return response
 
     @app.get("/api/organizations")
