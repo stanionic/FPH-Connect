@@ -15,6 +15,28 @@ from .routers import (agent, audit_api, auth, churches, devices, documents, even
 from .security import hash_password
 
 
+# Comptes de démonstration de la version beta (voir TEST_CREDENTIALS.md).
+# Ils ne sont créés que s'ils n'existent pas encore : un mot de passe changé
+# n'est pas écrasé, sauf si FPH_SEED_DEMO_FORCE_UPDATE=1. Désactiver avec
+# FPH_SEED_DEMO_ACCOUNTS=0.
+DEMO_ACCOUNTS = (
+    {
+        "email": "admin@fph.local",
+        "username": "admin",
+        "full_name": "Superadministrateur",
+        "password": "AdminFphConnect2026",
+        "role_code": "superadmin",
+    },
+    {
+        "email": "crudtest2026@gmail.com",
+        "username": "crudtest",
+        "full_name": "Compte test CRUD",
+        "password": "TestCrud2026!",
+        "role_code": "public",
+    },
+)
+
+
 def seed(db) -> None:
     for code, label, level, perms in ROLE_SEED:
         if db.scalar(select(Role).where(Role.code == code)) is None:
@@ -36,8 +58,38 @@ def seed(db) -> None:
             existing.password_hash = hash_password(settings.bootstrap_password)
             existing.must_change_password = settings.bootstrap_force_change
             existing.is_active = True
+    if settings.seed_demo_accounts:
+        seed_demo_accounts(db)
     seed_gallery(db)
     db.commit()
+
+
+def seed_demo_accounts(db) -> None:
+    """Crée les comptes de test beta absents de la base (idempotent)."""
+    for account in DEMO_ACCOUNTS:
+        role = db.scalar(select(Role).where(Role.code == account["role_code"]))
+        if role is None:
+            continue
+        existing = db.scalar(select(User).where(
+            (User.username == account["username"]) | (User.email == account["email"])
+        ))
+        if existing is not None:
+            # Un compte de démonstration archivé (is_active=False) est réactivé
+            # pour que les identifiants documentés restent utilisables.
+            existing.is_active = True
+            if settings.seed_demo_force_update:
+                existing.password_hash = hash_password(account["password"])
+                existing.must_change_password = False
+            continue
+        db.add(User(
+            email=account["email"],
+            username=account["username"],
+            full_name=account["full_name"],
+            password_hash=hash_password(account["password"]),
+            role_id=role.id,
+            must_change_password=False,
+            is_active=True,
+        ))
 
 
 def seed_gallery(db) -> None:

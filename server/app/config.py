@@ -31,6 +31,13 @@ class Settings:
         self.bootstrap_password = os.environ.get("FPH_BOOTSTRAP_ADMIN_PASSWORD", "")
         # En beta : force la mise à jour du mot de passe du superadmin à chaque démarrage
         self.bootstrap_force_update = os.environ.get("FPH_BOOTSTRAP_FORCE_UPDATE", "0") == "1"
+        # Version beta : crée automatiquement les comptes de démonstration documentés
+        # dans TEST_CREDENTIALS.md (Admin + compte test CRUD). Mettre 0 avant une
+        # mise en production réelle.
+        self.seed_demo_accounts = os.environ.get("FPH_SEED_DEMO_ACCOUNTS", "1") == "1"
+        # Beta : réapplique aussi leur mot de passe à chaque démarrage (utile si la
+        # base en ligne contient déjà ces comptes avec un autre mot de passe).
+        self.seed_demo_force_update = os.environ.get("FPH_SEED_DEMO_FORCE_UPDATE", "0") == "1"
         # Configuration Redis pour le cache des sessions
         self.redis_url = os.environ.get("FPH_REDIS_URL", "redis://localhost:6379/0")
         self.redis_enabled = os.environ.get("FPH_REDIS_ENABLED", "0") == "1"
