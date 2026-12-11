@@ -3,6 +3,7 @@ import shutil
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
 from .config import settings
@@ -136,6 +137,11 @@ def create_app(create_tables: bool = False) -> FastAPI:
     @app.get("/health", tags=["Système"])
     def health():
         return {"status": "ok"}
+
+    @app.get("/", include_in_schema=False)
+    def root():
+        """Racine conviviale : ouvre directement la documentation interactive."""
+        return RedirectResponse("/docs")
 
     for r in (auth.router, register.router, users.router, churches.router, public.router, audit_api.router,
               integrations.router, devices.router, devices.network, messages.router, documents.router,
