@@ -70,5 +70,6 @@ Pour Render ou un autre hébergeur Docker qui construit depuis la racine du dép
 réseau Docker Compose local.
 Le fichier `render.yaml` fournit un Blueprint Render pour publier uniquement la PWA et la relier à
 l'API publique existante. Dans Render, choisissez **New → Blueprint** pour déployer le dépôt et obtenir
-une URL partageable. Ce Blueprint ne crée pas de compte administrateur et ne contient aucun mot de
-passe ; créez des comptes de test distincts sur l'API pour les personnes qui essaient la PWA.
+une URL partageable. Le serveur API crée automatiquement les comptes de démonstration beta décrits
+dans `TEST_CREDENTIALS.md` (désactivable avec `FPH_SEED_DEMO_ACCOUNTS=0`). Pour une version réelle,
+désactivez ce remplissage automatique et créez des comptes de test distincts.

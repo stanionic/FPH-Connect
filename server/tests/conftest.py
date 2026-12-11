@@ -8,6 +8,9 @@ os.environ["FPH_BOOTSTRAP_ADMIN_EMAIL"] = "root@fph.org"
 os.environ["FPH_BOOTSTRAP_ADMIN_PASSWORD"] = "Root-Password-123"
 os.environ["FPH_BOOTSTRAP_ADMIN_USERNAME"] = "test-admin"
 os.environ["FPH_BOOTSTRAP_FORCE_CHANGE"] = "0"
+# Les comptes de démonstration beta ne doivent pas polluer les tests (collision avec
+# les pseudos « Admin » / « admin » utilisés par test_admin_cli).
+os.environ["FPH_SEED_DEMO_ACCOUNTS"] = "0"
 os.environ["FPH_MAX_FAILED_LOGINS"] = "3"
 os.environ["FPH_STORAGE_DIR"] = os.path.join(_tmp, "storage")
 os.environ["FPH_MAX_UPLOAD_MB"] = "1"
