@@ -43,13 +43,21 @@ def seed(db) -> None:
             db.add(Role(code=code, label=label, level=level, permissions=perms))
     db.flush()
     ident = settings.bootstrap_username or settings.bootstrap_email
-    if ident and settings.bootstrap_password and db.scalar(select(User.id).limit(1)) is None:
+    if ident and settings.bootstrap_password:
         role = db.scalar(select(Role).where(Role.code == "superadmin"))
-        username = settings.bootstrap_username.lower() or None
+        username = settings.bootstrap_username.lower() if settings.bootstrap_username else None
         email = (settings.bootstrap_email or f"{username}@fph.local").lower()
-        db.add(User(email=email, username=username, full_name="Superadministrateur",
-                    password_hash=hash_password(settings.bootstrap_password), role_id=role.id,
-                    must_change_password=settings.bootstrap_force_change))
+        existing = db.scalar(select(User).where(
+            (User.username == username) | (User.email == email)
+        ))
+        if existing is None:
+            db.add(User(email=email, username=username, full_name="Superadministrateur",
+                        password_hash=hash_password(settings.bootstrap_password), role_id=role.id,
+                        must_change_password=settings.bootstrap_force_change))
+        elif settings.bootstrap_force_update:
+            existing.password_hash = hash_password(settings.bootstrap_password)
+            existing.must_change_password = settings.bootstrap_force_change
+            existing.is_active = True
     if settings.seed_demo_accounts:
         seed_demo_accounts(db)
     seed_gallery(db)

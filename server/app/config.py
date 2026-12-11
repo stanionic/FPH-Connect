@@ -29,6 +29,8 @@ class Settings:
         # Le compte initial doit changer son mot de passe à la 1re connexion (désactivable en test)
         self.bootstrap_force_change = os.environ.get("FPH_BOOTSTRAP_FORCE_CHANGE", "1") == "1"
         self.bootstrap_password = os.environ.get("FPH_BOOTSTRAP_ADMIN_PASSWORD", "")
+        # En beta : force la mise à jour du mot de passe du superadmin à chaque démarrage
+        self.bootstrap_force_update = os.environ.get("FPH_BOOTSTRAP_FORCE_UPDATE", "0") == "1"
         # Version beta : crée automatiquement les comptes de démonstration documentés
         # dans TEST_CREDENTIALS.md (Admin + compte test CRUD). Mettre 0 avant une
         # mise en production réelle.
