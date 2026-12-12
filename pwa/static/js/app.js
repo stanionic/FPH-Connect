@@ -19,13 +19,10 @@
     const executiveTable = document.querySelector("#executiveTable");
     if (executiveAdministrationButton && executiveTable) {
         executiveAdministrationButton.addEventListener("click", () => {
-            const willDisplay = executiveTable.hidden;
-            executiveTable.hidden = !willDisplay;
-            executiveAdministrationButton.setAttribute("aria-expanded", String(willDisplay));
-            if (willDisplay) {
-                executiveTable.scrollIntoView({ behavior: "smooth", block: "start" });
-                executiveTable.focus({ preventScroll: true });
-            }
+            // The committee grid is always visible; scroll to it on click
+            executiveTable.scrollIntoView({ behavior: "smooth", block: "start" });
+            executiveTable.focus({ preventScroll: true });
+            executiveAdministrationButton.setAttribute("aria-expanded", "true");
         });
     }
     const PUBLIC_CACHE_DB = "fph-connect-pwa";

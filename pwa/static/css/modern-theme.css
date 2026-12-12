@@ -1,0 +1,457 @@
+/* =========================================================
+   FPH CONNECT — THÈME FRONTEND FINAL (VERT, BLEU, BLANC)
+   Barre de navigation animée + Grille de cartes Comité
+   ========================================================= */
+
+:root {
+  --fph-green-dark: #065f46;
+  --fph-green: #059669;
+  --fph-green-light: #10b981;
+  --fph-blue-dark: #1e3a8a;
+  --fph-blue: #2563eb;
+  --fph-bg: #f4f7f6;
+  --fph-card: #ffffff;
+  --fph-text: #0f172a;
+  --fph-muted: #475569;
+  --fph-border: #e2e8f0;
+  --fph-radius: 14px;
+  --fph-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --fph-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: var(--fph-bg);
+  color: var(--fph-text);
+  line-height: 1.6;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* Barre de progression de défilement */
+#fph-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 4px;
+  width: 0%;
+  background: linear-gradient(90deg, var(--fph-green) 0%, var(--fph-blue) 100%);
+  z-index: 10000;
+  transition: width 0.1s ease-out;
+}
+
+/* 1. BARRE DE NAVIGATION ANIMÉE */
+.fph-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 999;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 2px solid var(--fph-green);
+  box-shadow: 0 4px 20px rgba(6, 95, 70, 0.08);
+  transition: all 0.35s var(--fph-smooth);
+}
+
+.fph-navbar.scrolled {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 8px 25px rgba(6, 95, 70, 0.14);
+}
+
+.fph-nav-container {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.fph-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1.2rem;
+  color: var(--fph-green-dark);
+  text-decoration: none;
+}
+
+.fph-brand span {
+  color: var(--fph-blue);
+}
+
+.fph-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+}
+
+.fph-nav-links a {
+  position: relative;
+  color: var(--fph-text);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 0.35rem 0;
+  transition: color 0.25s ease;
+}
+
+.fph-nav-links a::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 0%;
+  height: 2.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--fph-green) 0%, var(--fph-blue) 100%);
+  transition: width 0.3s var(--fph-spring);
+}
+
+.fph-nav-links a:hover {
+  color: var(--fph-green);
+}
+
+.fph-nav-links a:hover::after {
+  width: 100%;
+}
+
+/* 2. SECTIONS & CARTES */
+section, .card, dialog, form {
+  position: relative;
+  background: var(--fph-card);
+  border: 1px solid var(--fph-border);
+  border-top: 3px solid var(--fph-green);
+  border-radius: var(--fph-radius);
+  box-shadow: 0 4px 10px -2px rgba(6, 95, 70, 0.06), 
+              0 2px 6px -2px rgba(6, 95, 70, 0.04);
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  transition: transform 0.35s var(--fph-spring), 
+              box-shadow 0.35s var(--fph-smooth),
+              border-color 0.3s ease;
+}
+
+.fph-reveal {
+  opacity: 0;
+  transform: translateY(24px) scale(0.985);
+  transition: opacity 0.65s var(--fph-smooth), 
+              transform 0.65s var(--fph-spring);
+}
+
+.fph-reveal.fph-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+section:hover, .card:hover {
+  border-top-color: var(--fph-blue);
+  box-shadow: 0 16px 32px -8px rgba(6, 95, 70, 0.14);
+}
+
+h1 {
+  color: var(--fph-green-dark);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  margin-top: 0;
+}
+
+h2 {
+  position: relative;
+  display: inline-block;
+  color: var(--fph-green-dark);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-top: 0;
+  padding-bottom: 6px;
+}
+
+h2::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 45px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--fph-green) 0%, var(--fph-blue) 100%);
+  transition: width 0.4s var(--fph-spring);
+}
+
+section:hover h2::after {
+  width: 100%;
+}
+
+/* 3. GRILLE DE CARTES POUR LE COMITÉ EXÉCUTIF */
+.committee-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1.15rem;
+  margin-top: 1rem;
+}
+
+.member-card {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid var(--fph-border);
+  border-left: 4px solid var(--fph-green);
+  border-radius: 12px;
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.04);
+  transition: transform 0.35s var(--fph-spring), 
+              box-shadow 0.35s var(--fph-smooth), 
+              border-color 0.3s ease;
+}
+
+.member-card:hover {
+  transform: translateY(-5px) scale(1.015);
+  border-left-color: var(--fph-blue);
+  box-shadow: 0 12px 24px rgba(6, 95, 70, 0.14);
+}
+
+.member-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.member-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--fph-green-dark) 0%, var(--fph-blue) 100%);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 8px rgba(5, 150, 105, 0.25);
+}
+
+.member-rank {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--fph-muted);
+  background: #f1f5f9;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.member-name {
+  font-weight: 700;
+  font-size: 1.02rem;
+  color: var(--fph-text);
+  margin: 0.25rem 0 0 0;
+}
+
+.member-role {
+  display: inline-block;
+  align-self: flex-start;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: var(--fph-green-dark);
+  border: 1px solid #a7f3d0;
+}
+
+.member-card.role-highlight .member-role {
+  background: #eff6ff;
+  color: var(--fph-blue-dark);
+  border-color: #bfdbfe;
+}
+
+/* 4. BOUTONS ANIMÉS */
+button, .btn, a[role="button"], input[type="submit"], input[type="button"] {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(135deg, var(--fph-green-dark) 0%, var(--fph-green) 100%);
+  color: #ffffff;
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+  padding: 0.7rem 1.35rem;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  text-decoration: none;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.28);
+  transition: transform 0.3s var(--fph-spring), 
+              box-shadow 0.3s var(--fph-smooth), 
+              filter 0.25s ease;
+}
+
+button::after, .btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-20deg);
+  transition: left 0.55s ease;
+}
+
+button:hover::after, .btn:hover::after {
+  left: 155%;
+}
+
+button:hover, .btn:hover, a[role="button"]:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 10px 22px rgba(5, 150, 105, 0.38);
+  filter: brightness(1.06);
+}
+
+button:active, .btn:active, a[role="button"]:active {
+  transform: translateY(1px) scale(0.96);
+}
+
+button.btn-blue, a.btn-blue {
+  background: linear-gradient(135deg, var(--fph-blue-dark) 0%, var(--fph-blue) 100%);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+}
+
+button.btn-blue:hover, a.btn-blue:hover {
+  box-shadow: 0 10px 22px rgba(37, 99, 235, 0.38);
+}
+
+button.secondary, .btn-secondary {
+  background: #ffffff;
+  color: var(--fph-blue-dark);
+  border: 1.5px solid var(--fph-blue);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
+}
+
+button.secondary:hover, .btn-secondary:hover {
+  background: #eff6ff;
+  color: var(--fph-blue);
+}
+
+/* 5. CHAMPS DE FORMULAIRE */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="search"],
+select,
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.7rem 0.95rem;
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: var(--fph-text);
+  background-color: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s var(--fph-spring);
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--fph-blue);
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
+}
+
+/* =========================================================
+   ADAPTATIONS POUR LE PWA — ciblage des classes réelles
+   ========================================================= */
+
+/* Le header du PWA utilise .site-header ; on y applique le même scrolled */
+.site-header.scrolled {
+  background: rgba(255, 255, 255, 0.98) !important;
+  box-shadow: 0 8px 25px rgba(6, 95, 70, 0.14) !important;
+}
+
+/* Révélation fluide : les sections/panels du PWA */
+.fph-reveal {
+  opacity: 0;
+  transform: translateY(24px) scale(0.985);
+  transition: opacity 0.65s var(--fph-smooth),
+              transform 0.65s var(--fph-spring);
+  will-change: opacity, transform;
+}
+
+.fph-reveal.fph-visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* h2 underline animation in PWA content sections */
+.content-section:hover h2::after,
+.panel:hover h2::after {
+  width: 100%;
+}
+
+/* Animated underline on section h2 (matches the prototype) */
+.content-section h2,
+.panel h2 {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding-bottom: 6px;
+}
+
+.content-section h2::after,
+.panel h2::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 45px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--fph-green) 0%, var(--fph-blue) 100%);
+  transition: width 0.4s var(--fph-spring);
+}
+
+/* PWA .data-card hover — matches the member-card spring lift */
+.data-card:hover {
+  transform: translateY(-5px) scale(1.015) !important;
+  box-shadow: 0 12px 24px rgba(6, 95, 70, 0.14) !important;
+}
+
+/* Committee grid cards via member-card */
+.committee-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1.15rem;
+  margin-top: 1rem;
+}
+
+/* Respect reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .fph-reveal,
+  .fph-reveal.fph-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  #fph-scroll-progress {
+    display: none;
+  }
+}
