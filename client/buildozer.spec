@@ -13,6 +13,8 @@ orientation = portrait
 android.permissions = INTERNET,ACCESS_NETWORK_STATE
 android.api = 34
 android.minapi = 24
+# buildozer recent demandait build-tools;38.0.0rc1, absent du depot SDK -> Aidl introuvable.
+android.build_tools_version = 34.0.0
 # Sans acceptation de licence, sdkmanager n'INSTALLE PAS les build-tools -> buildozer echoue
 # sur « Aidl not found / build-tools folder not found ». On accepte la licence pour le CI.
 android.accept_sdk_license = True
