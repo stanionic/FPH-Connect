@@ -32,6 +32,7 @@ def create_app() -> Flask:
             "FPH_ANDROID_DOWNLOAD_URL",
             "https://github.com/stanionic/FPH-Connect/releases/download/v0.2.0-beta.1/fph-connect-android.apk",
         ),
+        DEFAULT_ANDROID_DOWNLOAD_URL="https://github.com/stanionic/FPH-Connect/releases/download/v0.2.0-beta.1/fph-connect-android.apk",
         DEFAULT_WINDOWS_DOWNLOAD_URL="https://github.com/stanionic/FPH-Connect/releases/download/v0.2.0-beta.1/fph-connect-windows.zip",
         WINDOWS_DOWNLOAD_URL=os.environ.get(
             "FPH_WINDOWS_DOWNLOAD_URL",
@@ -198,6 +199,27 @@ def create_app() -> Flask:
             return None, (jsonify(result), status)
         return token, None
 
+    def local_windows_package() -> Path | None:
+        """Paquet Windows portable embarqué dans l'image (ou présent à la racine du dépôt)."""
+        for candidate in (
+            BASE_DIR / "FPHConnect-windows-beta.zip",
+            BASE_DIR.parent / "FPHConnect-windows-beta.zip",
+        ):
+            if candidate.is_file():
+                return candidate
+        return None
+
+    def local_android_package() -> Path | None:
+        """APK Android embarqué dans l'image (ou produit par le build CI)."""
+        for candidate in (
+            BASE_DIR / "fph-connect-android.apk",
+            BASE_DIR.parent / "fph-connect-android.apk",
+            BASE_DIR.parent / "client" / "bin" / "fph-connect-android.apk",
+        ):
+            if candidate.is_file():
+                return candidate
+        return None
+
     def download_release_asset(url: str, filename: str, content_type: str):
         try:
             upstream = urlopen(Request(url, headers={"Accept": content_type}), timeout=60)
@@ -227,8 +249,21 @@ def create_app() -> Flask:
         _, error = authorize_app_download()
         if error:
             return error
+        # Une URL fournie explicitement (release GitHub) reste prioritaire.
+        release_url = app.config["ANDROID_DOWNLOAD_URL"]
+        if release_url != app.config["DEFAULT_ANDROID_DOWNLOAD_URL"]:
+            return download_release_asset(
+                release_url, "fph-connect-android.apk",
+                "application/vnd.android.package-archive",
+            )
+        local_apk = local_android_package()
+        if local_apk is not None:
+            return send_file(
+                local_apk, as_attachment=True, download_name="fph-connect-android.apk",
+                mimetype="application/vnd.android.package-archive",
+            )
         return download_release_asset(
-            app.config["ANDROID_DOWNLOAD_URL"],
+            release_url,
             "fph-connect-android.apk",
             "application/vnd.android.package-archive",
         )
@@ -238,15 +273,17 @@ def create_app() -> Flask:
         _, error = authorize_app_download()
         if error:
             return error
-        local_zip = BASE_DIR.parent / "FPHConnect-windows-beta.zip"
-        if (
-            not os.environ.get("FPH_WINDOWS_DOWNLOAD_URL")
-            and app.config["WINDOWS_DOWNLOAD_URL"] == app.config["DEFAULT_WINDOWS_DOWNLOAD_URL"]
-            and local_zip.is_file()
-        ):
-            return send_file(local_zip, as_attachment=True, download_name=local_zip.name)
+        # Une URL fournie explicitement (release GitHub) reste prioritaire.
+        release_url = app.config["WINDOWS_DOWNLOAD_URL"]
+        if release_url != app.config["DEFAULT_WINDOWS_DOWNLOAD_URL"]:
+            return download_release_asset(release_url, "fph-connect-windows.zip", "application/zip")
+        # Sinon, déployer le paquet portable embarqué (fonctionne sans release GitHub).
+        local_zip = local_windows_package()
+        if local_zip is not None:
+            return send_file(local_zip, as_attachment=True, download_name="fph-connect-windows.zip",
+                             mimetype="application/zip")
         return download_release_asset(
-            app.config["WINDOWS_DOWNLOAD_URL"], "fph-connect-windows.zip", "application/zip"
+            release_url, "fph-connect-windows.zip", "application/zip"
         )
 
     @app.get("/api/server-access")

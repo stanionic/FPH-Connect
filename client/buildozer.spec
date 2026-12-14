@@ -8,7 +8,7 @@ source.include_patterns = assets/*
 icon.filename = assets/logo-fph.png
 presplash.filename = assets/logo-fph.png
 version = 0.2.0
-requirements = python3,kivy,httpx,httpcore,h11,anyio,sniffio,idna,certifi
+requirements = python3,kivy,httpx,httpcore,h11,anyio,sniffio,idna,certifi,charset-normalizer==3.3.2
 orientation = portrait
 android.permissions = INTERNET,ACCESS_NETWORK_STATE
 android.api = 34

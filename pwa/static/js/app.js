@@ -243,6 +243,10 @@
                     showKivyLaunchHelp(check.detail, { accessDenied: true });
                     return;
                 }
+                showKivyLaunchHelp(
+                    "Déploiement de l'application Kivy sur Android : téléchargement de l'APK. Autorisez ensuite l'installation depuis le fichier téléchargé.",
+                    { deploy: true }
+                );
                 downloadKivyApplication(kivyAndroidDownload);
                 return;
             }
@@ -259,6 +263,7 @@
                 return;
             }
             cancelKivyLaunchFallback();
+            // Bureau : le serveur local peut lancer directement le client Kivy.
             try {
                 const localLaunch = await fetch("/api/kivy/launch", {
                     method: "POST",
@@ -274,32 +279,40 @@
                     return;
                 }
                 if (localLaunch.ok && payload && payload.launched) return;
-                const check = await verifyServerAccess(token);
-                if (!check.ok) {
-                    showKivyLaunchHelp(check.detail, { accessDenied: true });
-                    return;
-                }
-            } catch {
-                const check = await verifyServerAccess(token);
-                if (!check.ok) {
-                    showKivyLaunchHelp(check.detail, { accessDenied: true });
-                    return;
-                }
+            } catch { /* PWA distante : le lancement local est impossible */ }
+
+            const check = await verifyServerAccess(token);
+            if (!check.ok) {
+                showKivyLaunchHelp(check.detail, { accessDenied: true });
+                return;
             }
+
+            const isWindows = /Windows/i.test(userAgent);
+            if (!isWindows) {
+                // Pas de paquet Kivy natif pour cet OS : proposer la version Windows.
+                showKivyLaunchHelp(
+                    "Déployez l'application Kivy sur un poste Windows : téléchargez l'archive, décompressez-la puis lancez FPHConnect.exe.",
+                    { deploy: true }
+                );
+                return;
+            }
+
+            // Windows : ouvrir le client s'il est déjà installé (protocole fph-connect://).
+            // S'il ne répond pas, déployer l'application en la téléchargeant automatiquement.
             const launchUrl = new URL("fph-connect://launch");
             if (kivyLaunchButton.dataset.kivyApiUrl) {
                 launchUrl.searchParams.set("api", kivyLaunchButton.dataset.kivyApiUrl);
             }
             try {
                 window.location.href = launchUrl.toString();
-            } catch {
-                showKivyLaunchHelp("Le navigateur n'a pas pu ouvrir le serveur. Téléchargez l'application pour Windows ou Android.");
-                return;
-            }
+            } catch { /* le téléchargement ci-dessous prend le relais */ }
             kivyLaunchTimer = window.setTimeout(() => {
-                if (!document.hidden) {
-                    showKivyLaunchHelp("Application Windows introuvable. Téléchargez-la, puis relancez ce bouton.");
-                }
+                if (document.hidden) return;
+                showKivyLaunchHelp(
+                    "Déploiement de l'application Kivy : téléchargement de la version Windows lancé. Décompressez l'archive, puis lancez FPHConnect.exe.",
+                    { deploy: true }
+                );
+                downloadKivyApplication(kivyWindowsDownload);
             }, 1800);
         });
         if (kivyLaunchClose) kivyLaunchClose.addEventListener("click", closeKivyLaunchHelp);

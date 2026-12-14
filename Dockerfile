@@ -5,6 +5,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY pwa/app.py .
 COPY pwa/templates ./templates
 COPY pwa/static ./static
+# Client Kivy portable servi par le bouton « Serveur » (déploiement Windows).
+COPY FPHConnect-windows-beta.zip ./FPHConnect-windows-beta.zip
 RUN useradd --system --no-create-home pwa && chown -R pwa:pwa /app
 USER pwa
 EXPOSE 5000
