@@ -207,6 +207,24 @@ def test_authorized_users_can_download_kivy_release_assets():
         assert upstream.call_args_list[1].args[0].full_url == url
 
 
+def test_windows_download_serves_local_portable_package_without_release():
+    client = create_app().test_client()
+
+    def fake_urlopen(req, timeout):
+        assert req.full_url.endswith("/api/v1/auth/server-access")
+        return APIResponse({"allowed": True})
+
+    with patch.dict("os.environ", {"FPH_WINDOWS_DOWNLOAD_URL": ""}), \
+            patch("pwa.app.urlopen", side_effect=fake_urlopen) as upstream:
+        response = client.post("/download/windows", headers={"Authorization": "Bearer approved"})
+
+    assert response.status_code == 200
+    assert response.mimetype == "application/zip"
+    assert "fph-connect-windows.zip" in response.headers["Content-Disposition"]
+    assert len(response.data) > 0
+    assert upstream.call_count == 1
+
+
 def test_login_is_proxied_without_enabling_cross_origin_requests():
     client = create_app().test_client()
     captured = {}
