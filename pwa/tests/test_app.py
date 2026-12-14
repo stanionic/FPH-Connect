@@ -72,7 +72,7 @@ def test_pwa_pages_and_manifest():
     assert b'COMIT\xc3\x89 EX\xc3\x89CUTIF' in page.data
     assert b'FLEURIDOR Calixte' in page.data
     assert b'CHERY Sadrac' in page.data
-    assert page.data.count(b'<tr>') >= 11
+    assert page.data.count(b'class="member-name"') >= 10
     for rendered_page in (page, offline, not_found):
         assert b"Une question ou un projet" in rendered_page.data
         assert b'href="https://wa.me/50948592888"' in rendered_page.data
@@ -97,7 +97,7 @@ def test_pwa_pages_and_manifest():
     assert b'id="loggedOutActions"' in page.data
     assert b'id="showLoginButton"' in page.data
     assert b'id="executiveAdministrationButton" class="button button-secondary"' in page.data
-    assert b'id="executiveTable" class="executive-table-wrap" tabindex="-1" hidden' in page.data
+    assert b'id="executiveTable" class="committee-grid" tabindex="-1"' in page.data
     assert b'Votre session reste ouverte dans cet onglet.' in page.data
     assert b'id="loginForm" class="login-form" hidden' in page.data
     assert b'id="churchSection" class="content-section" aria-labelledby="churchHeading" hidden' in page.data
