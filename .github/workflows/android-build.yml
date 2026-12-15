@@ -50,6 +50,26 @@ jobs:
           pip install "Cython>=3.0,<3.1" virtualenv
           pip install buildozer
 
+      # buildozer 1.5.0 ignore android.build_tools_version du buildozer.spec et
+      # choisit la derniere version listee par sdkmanager (38.0.0-rc1, normalisee
+      # en "38.0.0rc1" qui n'existe pas dans le depot SDK -> Aidl introuvable).
+      # On epingle build-tools 34.0.0, stable et presente dans le depot.
+      - name: Pin Android build-tools 34.0.0 in buildozer
+        run: |
+          python - <<'PY'
+          import pathlib
+          import buildozer
+
+          android = pathlib.Path(buildozer.__file__).parent / "targets" / "android.py"
+          src = android.read_text(encoding="utf-8")
+          old = "        latest_v_build_tools = sorted(available_v_build_tools)[-1]"
+          new = "        latest_v_build_tools = parse('34.0.0')"
+          if old not in src:
+              raise SystemExit("buildozer android.py: selection build-tools introuvable")
+          android.write_text(src.replace(old, new, 1), encoding="utf-8")
+          print("buildozer build-tools pinned to 34.0.0")
+          PY
+
       # python-for-android REFUSE de démarrer si l'identité git n'est pas définie
       # ("You must set git user.name and user.email") : c'était l'échec instantané (1m37s,
       # avant tout téléchargement SDK/NDK). On la pose globalement pour le runner.
